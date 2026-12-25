@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
+    <application android:allowBackup="false" android:label="@string/app_name"
+        android:icon="@drawable/ic_live" android:theme="@style/LiveTheme">
+        <!-- Keep the same rotation sensor session while placing the phone in the holder. -->
+        <activity android:name=".MotionTestActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize" />
+        <activity android:name=".CockpitActivity" android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+        <activity android:name=".SetupActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <meta-data android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="5" />
+        <service android:name=".LiveService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

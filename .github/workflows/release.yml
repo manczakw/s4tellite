@@ -1,0 +1,36 @@
+name: Publish signed APK
+
+on:
+  push:
+    tags: ['v0.23.2']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the signed APK checksum
+        run: sha256sum --check SHA256SUMS
+      - name: Attach the signed APK to the tagged source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" s4tellite.apk SHA256SUMS \
+            --verify-tag --title "s4tellite 0.23.2" --notes-file - <<'NOTES'
+          Five Android Auto dashboards for the Audi S4 B8.5 with a Vgate iCar Pro 2S Bluetooth OBD-II scanner.
+
+          **On Android 12 or later**, download **s4tellite.apk** under Assets and open it on your phone.
+          Choose **Preview five panels · DEMO** to try it without a car.
+
+          For live readings, pair Android-Vlink, allow Nearby devices and open s4tellite on the car screen while parked.
+          Android Auto may hide sideloaded apps. Readings are experimental and read-only.
+
+          **Building locally?** Download **Source code (zip)** or **Source code (tar.gz)** below and follow the README.
+          NOTES

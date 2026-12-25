@@ -1,0 +1,90 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/setup" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+
+        <TextView style="@style/Line" android:text="@string/wordmark" android:textSize="34sp"
+            android:textStyle="bold" android:letterSpacing="-0.04" android:textColor="#FFFFFF"/>
+        <TextView android:id="@+id/subtitle" style="@style/Line.Label" android:layout_marginTop="4dp"/>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/panel"
+            android:padding="18dp" android:layout_marginTop="20dp">
+            <TextView style="@style/Line.Label" android:text="@string/first_panel"/>
+            <Button android:id="@+id/first_panel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="54dp" android:layout_marginTop="6dp"
+                android:textSize="17sp" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#343A44"/>
+            <CheckBox android:id="@+id/auto_connect" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
+                android:textSize="16sp" android:textColor="#FFFFFF" android:text="@string/auto_connect"/>
+            <TextView style="@style/Line" android:text="@string/auto_hint"
+                android:textSize="14sp" android:layout_marginBottom="10dp"/>
+            <CheckBox android:id="@+id/beside_buttons" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
+                android:layout_marginBottom="10dp" android:visibility="gone"
+                android:textSize="16sp" android:textColor="#FFFFFF" android:text="@string/beside_buttons"/>
+            <Button android:id="@+id/mirror" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="54dp" android:visibility="gone"
+                android:text="@string/mirror" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#D62639"/>
+            <Button android:id="@+id/preview" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="54dp"
+                android:text="@string/preview" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#D62639"/>
+            <TextView style="@style/Line" android:text="@string/preview_hint"
+                android:textSize="14sp" android:layout_marginTop="6dp"/>
+            <Button android:id="@+id/motion_test" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="54dp" android:layout_marginTop="12dp"
+                android:text="@string/motion_test" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#343A44"/>
+            <Button android:id="@+id/atf_colours" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="54dp" android:layout_marginTop="6dp"
+                android:text="@string/atf_colours" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#343A44"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/panel"
+            android:padding="18dp" android:layout_marginTop="20dp">
+            <TextView style="@style/Line.Label" android:text="@string/adapter"/>
+            <TextView style="@style/Line.Value" android:id="@+id/pairing"/>
+            <Button android:id="@+id/access" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginTop="12dp"
+                android:textSize="16sp" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:backgroundTint="#D62639"/>
+            <TextView style="@style/Line.Label" android:text="@string/android_auto" android:layout_marginTop="16dp"/>
+            <TextView style="@style/Line.Value" android:id="@+id/projection" android:text="@string/checking"/>
+            <TextView style="@style/Line.Label" android:text="@string/car_session" android:layout_marginTop="16dp"/>
+            <TextView style="@style/Line.Value" android:id="@+id/session"/>
+        </LinearLayout>
+
+        <TextView style="@style/Line.Label" android:text="@string/parked" android:layout_marginTop="22dp"/>
+        <TextView style="@style/Line" android:id="@+id/steps" android:layout_marginTop="8dp"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/panel"
+            android:padding="18dp" android:layout_marginTop="20dp">
+            <TextView style="@style/Line.Label" android:text="@string/report_title"/>
+            <TextView style="@style/Line" android:text="@string/report_hint"
+                android:textSize="14sp" android:layout_marginTop="6dp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                style="?android:attr/buttonBarStyle"
+                android:orientation="horizontal" android:layout_marginTop="8dp">
+                <Button android:id="@+id/copy_report" android:layout_width="0dp" android:layout_weight="1"
+                    style="?android:attr/buttonBarButtonStyle"
+                    android:layout_height="wrap_content" android:minHeight="52dp" android:visibility="gone"
+                    android:text="@string/copy_report" android:textAllCaps="false" android:textColor="#FF7580"/>
+                <Button android:id="@+id/clear_report" android:layout_width="wrap_content"
+                    style="?android:attr/buttonBarButtonStyle"
+                    android:layout_height="wrap_content" android:minHeight="52dp" android:visibility="gone"
+                    android:text="@string/clear_report" android:textAllCaps="false" android:textColor="#C2C7CF"/>
+            </LinearLayout>
+            <TextView style="@style/Line" android:id="@+id/report" android:saveEnabled="false"
+                android:textIsSelectable="true" android:textSize="14sp" android:textColor="#FFFFFF"
+                android:layout_marginTop="8dp"/>
+        </LinearLayout>
+        <TextView style="@style/Line" android:text="@string/limits" android:layout_marginTop="14dp"/>
+        <TextView style="@style/Line" android:text="@string/credits" android:layout_marginTop="20dp"
+            android:textSize="13sp" android:autoLink="web" android:textColorLink="#D5DFEC"/>
+    </LinearLayout>
+</ScrollView>
