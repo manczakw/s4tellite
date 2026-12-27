@@ -1,0 +1,3 @@
+[submodule "models/s4-b85"]
+	path = models/s4-b85
+	url = https://github.com/manczakw/s4-b85-3d-model.git

@@ -3,17 +3,28 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.2.0"
 }
 
-val notices = layout.buildDirectory.dir("generated/licenseAssets")
-val licenseAssets by tasks.registering(Sync::class) {
+val bundledAssets = layout.buildDirectory.dir("generated/bundledAssets")
+val stageBundledAssets by tasks.registering(Sync::class) {
+    val model = rootProject.file("models/s4-b85/s4_b85.glb")
     from(rootProject.file("LICENSE"), rootProject.file("NOTICE"), rootProject.file("licenses"))
-    into(notices)
+    from(model)
+    into(bundledAssets)
+    doFirst {
+        // Sync silently skips a missing source. Garage needs the pinned model in every APK.
+        check(model.isFile) {
+            "Garage model missing. Run git submodule update --init --recursive from the repository root."
+        }
+        check(model.inputStream().use { it.readNBytes(4) }.contentEquals("glTF".toByteArray())) {
+            "Expected a binary glTF model at $model"
+        }
+    }
 }
-tasks.named("preBuild") { dependsOn(licenseAssets) }
+tasks.named("preBuild") { dependsOn(stageBundledAssets) }
 
 android {
     namespace = "dev.s4tellite.reader"
     compileSdk = 36
-    sourceSets["main"].assets.srcDir(notices)
+    sourceSets["main"].assets.srcDir(bundledAssets)
     buildTypes.configureEach { vcsInfo.include = false }
     buildFeatures.buildConfig = true
     defaultConfig {

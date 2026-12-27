@@ -56,13 +56,15 @@ Readings are experimental, read-only and depend on controller software. Use the 
 <details>
 <summary>Build locally</summary>
 
-With JDK 21, Android SDK Platform 36 and Build Tools 35.0.0 installed, set `JAVA_HOME` and `ANDROID_HOME`, then run
+Install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`. Clone with Git to include the pinned [3D Garage model](https://github.com/manczakw/s4-b85-3d-model). GitHub’s source ZIP omits submodule contents.
 
 ```sh
-git clone --branch v0.26.2 --depth 1 https://github.com/manczakw/s4tellite.git
+git clone --recurse-submodules https://github.com/manczakw/s4tellite.git
 cd s4tellite
 ./gradlew :app:assembleDebug
 ```
+
+For an existing clone, run `git submodule update --init --recursive` after pulling. The APK includes the model for offline use.
 
 On Windows use `gradlew.bat :app:assembleDebug`. The output is `app/build/outputs/apk/debug/app-debug.apk`. Its debug signature cannot update the signed release.
 

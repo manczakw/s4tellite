@@ -22,12 +22,14 @@ For example, to investigate a blank coolant reading, trace `Query.COOLANT` to `C
 - Keep vehicle access read-only. Check advertised support and controller compatibility on each connection. Never probe guessed identifiers, clear faults, change coding or run actuator tests.
 - Keep unavailable and expired values distinct from zero. Keep simulated readings visibly labelled **DEMO** and isolated from real sessions. Document sources, units and uncertainty when changing a conversion.
 - Use synthetic examples. Keep vehicle identifiers, pairing details, raw replies, personal images and signing material out of Git. Preserve the [upstream credits](NOTICE).
+- Always source the Garage model from the pinned HTTPS submodule at `models/s4-b85`. Gradle packages only its `s4_b85.glb`. Never commit a second GLB to the app repository. When changing the pin, update the model revision in [NOTICE](NOTICE) and verify the APK against the checked-out model.
 
 ## Verify changes
 
 Use the [local build prerequisites](README.md#build-locally) and run the wrapper from the repository root.
 
 ```sh
+git submodule update --init --recursive
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 

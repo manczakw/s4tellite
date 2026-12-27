@@ -16,8 +16,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify the signed APK checksum
-        run: sha256sum --check SHA256SUMS
+          submodules: true
+      - name: Verify the signed APK and pinned Garage model
+        run: |
+          sha256sum --check SHA256SUMS
+          test "$(git rev-parse HEAD:models/s4-b85)" = "$(git -C models/s4-b85 rev-parse HEAD)"
+          test ! -e app/src/main/assets/s4_b85.glb
+          unzip -p s4tellite.apk assets/s4_b85.glb | cmp - models/s4-b85/s4_b85.glb
       - name: Attach the signed APK to the tagged source
         env:
           GH_TOKEN: ${{ github.token }}
