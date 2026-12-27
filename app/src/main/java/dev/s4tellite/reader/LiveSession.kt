@@ -12,13 +12,20 @@ internal sealed interface LiveEvent {
     data object FirstCoolant : LiveEvent
     data object Identifying : LiveEvent
     data object FirstSweep : LiveEvent
+    data class Inventory(val disabled: Map<Channel, String>) : LiveEvent
+    data class Faults(
+        val kind: FaultKind,
+        val codes: Map<String, List<String>>,
+        val failure: Failure? = null
+    ) : LiveEvent
     data class Monitors(val support: MisfireSupport) : LiveEvent
     data class Misfire(val cylinder: Int, val count: Int?, val elapsedMs: Long) : LiveEvent
     data class Reading(
         val values: Map<Channel, Int>,
         val unavailable: Map<Channel, String> = emptyMap(),
         val elapsedMs: Long = 0L,
-        val profile: PollProfile = PollProfile.dashboard(Panel.first)
+        val profile: PollProfile = PollProfile.dashboard(Panel.first),
+        val knockRejection: Int? = null
     ) : LiveEvent
     data class Sample(
         val values: Map<Channel, Int>,
@@ -62,9 +69,9 @@ internal class LiveSession(
             worker.current = link
             worker.bounded(link, 12000) { link.connect() }
             report(LiveEvent.Checking)
-            // Every exchange consumes its final '>' before another command. After a drop,
-            // use conservative spacing for the remainder of this run.
-            val spacing = if (retrying) 150L else 5L
+            // A retry uses conservative spacing through the first coolant and identity checks.
+            // After startup every exchange still consumes its final '>' before the next command.
+            var spacing = if (retrying) 150L else 5L
             val poller = TemperaturePoller(ElmCoolant(link.input, link.output), { waitFor(spacing) }, targets)
             val learned = worker.bounded(link, 30000) {
                 poller.discover({ report(LiveEvent.Discovery) }, if (retrying) null else protocolHint) { number, hinted ->
@@ -72,11 +79,11 @@ internal class LiveSession(
                 }
             }
             learned?.let(onProtocol)
-            poll(link, poller)
+            poll(link, poller) { spacing = 5L }
         }
     }
 
-    private fun poll(link: Link, poller: TemperaturePoller) {
+    private fun poll(link: Link, poller: TemperaturePoller, onReady: () -> Unit) {
         fun now() = clock() / 1_000_000
         val schedule = PollSchedule()
         val covered = mutableSetOf<PollGroup>()
@@ -107,7 +114,8 @@ internal class LiveSession(
             val absent = poller.unavailable.filterKeys { it in affected }
             if (result.isNotEmpty()) lastData = end
             if (end - lastData >= cycleTimeoutMs) throw ObdFailure(Failure.NO_DATA)
-            report(LiveEvent.Reading(result, absent, end - start, profile))
+            report(LiveEvent.Reading(result, absent, end - start, profile,
+                poller.knockRejection.takeIf { PollGroup.KNOCK in groups }))
             covered += groups
             values.keys.removeAll(affected)
             values.putAll(result)
@@ -123,15 +131,22 @@ internal class LiveSession(
         if (worker.cancelled) return
         report(LiveEvent.Identifying)
         worker.bounded(link, 30000) { poller.identify() }
+        onReady()
         report(LiveEvent.FirstSweep)
+        report(LiveEvent.Inventory(Channel.entries.mapNotNull { channel ->
+            poller.skipReason(channel)?.let { channel to it }
+        }.toMap()))
         lastData = now()
         var nextMisfire = lastData + 1000L
+        var faultIndex = 0
         var previousGroups: Set<PollGroup>? = null
         while (!worker.cancelled) {
             val profile = selection()
             // Keep the continuous part of the current round across switches. Dropped groups
             // must neither delay completion nor contribute old readings on re-entry.
             if (previousGroups != profile.groups) {
+                // The hidden profile dropped the entire round. Start its replacement on return.
+                if (previousGroups == PollProfile.paused.groups) roundStart = now()
                 schedule.retain(profile.groups)
                 covered.retainAll(profile.groups)
                 values.keys.retainAll(profile.channels)
@@ -140,6 +155,12 @@ internal class LiveSession(
             }
             val supported = poller.enabled
             if (supported.isEmpty()) throw ObdFailure(Failure.NO_DATA)
+            // One parked snapshot per connection. Never issue the next service after leaving this page.
+            if (profile.page == Page.FAULTS && faultIndex < FaultKind.entries.size) {
+                val kind = FaultKind.entries[faultIndex++]
+                report(worker.bounded(link, cycleTimeoutMs) { poller.readFaults(kind) })
+                continue
+            }
             val enabled = supported.intersect(profile.groups)
             val time = now()
             if (enabled.isEmpty()) {

@@ -79,33 +79,32 @@ internal abstract class PanelDesign {
         fun diff(a: Int?, b: Int?) = if (a == null || b == null) null else a - b
         val slots = when (panel) {
             Panel.EXTERIOR, Panel.DRIVETRAIN -> listOf(outside,
-                "ECU SUPPLY" to (v[MODULE_MV]?.let { String.format(Locale.ROOT, "%.1f V", it / 1000.0) } ?: "—"),
-                "CHARGE − OUT" to signed(diff(f.hotter, v[AMBIENT])))
+                "ECU SUPPLY" to (v[MODULE_MV]?.let { String.format(Locale.ROOT, "%.1f V", it / 1000.0) } ?: "—"))
             Panel.SIDE -> listOf("COOLANT" to f.reading(COOLANT),
-                "BOOST" to if (f.demo) "+0.74 bar" else f.boost.asBar(),
+                f.pressureLabel to if (f.demo) "+0.74 bar" else f.boost.asBar(),
                 "BANK GAP" to (diff(v[COOLER_1], v[COOLER_2])?.let { "${kotlin.math.abs(it)}°" } ?: "—"))
             Panel.WARM -> listOf(outside, "CHARGE AIR" to f.hotter.degrees(),
                 "OIL − COOLANT" to signed(diff(v[OIL], v[COOLANT])))
-            Panel.TRACK -> listOf("PEAK BOOST" to if (f.demo) "+0.86 bar" else f.boostPeak.asBar(),
+            Panel.TRACK -> listOf("PEAK BOOST" to if (f.demo) "+0.86 bar" else f.boostPeak?.takeIf { it >= HALF_BAR_DIGIT }.asBar(),
                 "PEAK CHARGE AIR" to f.hotterPeak.degrees())
         }
-        val width = WIDTH / slots.size
+        val width = WIDTH / (if (panel.showsPhone) 3 else slots.size)
         slots.forEachIndexed { index, (name, value) ->
             val x = index * width
             if (index > 0) box(x, 12, 1, 28, EDGE)
-            if (panel == Panel.EXTERIOR && index == 2) {
-                phoneStrip(x, f.instruments)
-                return@forEachIndexed
-            }
             // Reserve room for units and keep the label anchored while values change.
             val split = x + width / 2 + when (name) {
-                "BOOST", "PEAK BOOST" -> -29
-                "CHARGE − OUT", "OIL − COOLANT", "PEAK CHARGE AIR" -> 28
+                "BOOST", "VACUUM", "PEAK BOOST" -> -29
+                "OIL − COOLANT", "PEAK CHARGE AIR" -> 28
                 "CHARGE AIR", "ECU SUPPLY" -> 5
                 else -> -5
             }
             right(split, 33, name, 16, SILVER, true, split - x - 12)
             label(split + 11, 36, value, 26, WHITE, bold = true, maxWidth = x + width - split - 23)
+        }
+        if (panel.showsPhone) {
+            box(2 * width, 12, 1, 28, EDGE)
+            phoneStrip(2 * width, f.instruments)
         }
     }
 
@@ -295,54 +294,32 @@ internal abstract class PanelDesign {
         box(384, 10, 1, 319, EDGE)
         // The live table requires a complete, fresh six-cylinder comparison. Never use spark advance here.
         val channels = PollGroup.KNOCK.channels
-        if (!f.demo && !f.hasKnock) return coolingAndMisfires(f)
+        // Preserve the six row positions while a set is pending, unavailable or expired.
+        val ready = f.demo || f.hasKnock
         center(422, 55, "CYL", 16, SILVER, true)
         center(559, 26, if (f.demo) "KNOCK RETARD" else "KNOCK ADJ · TEST", 17, SILVER, true)
         center(559, 55, "NOW", 16, SILVER, true)
         center(639, 55, "PEAK", 16, SILVER, true)
         center(737, 26, "MISFIRES", 17, SILVER, true)
         center(737, 55, "CYCLE", 16, SILVER, true)
-        val current = if (f.demo) listOf(0, 8, 15, 30, 0, 8) else channels.map { f.values.getValue(it) }
-        val peak = if (f.demo) listOf(15, 23, 23, 38, 8, 15) else channels.map { f.peaks.getValue(it) }
+        val current = if (f.demo) listOf(0, 8, 15, 30, 0, 8) else channels.map { f.values[it] }
+        val peak = if (f.demo) listOf(15, 23, 23, 38, 8, 15) else channels.map { f.peaks[it] }
         fun angle(v: Int) = if (f.demo) "${v / 10}.${v % 10}°" else
             String.format(Locale.ROOT, if (v > 0) "%+.1f°" else "%.1f°", v * 3 / 8.0)
-        val scale = peak.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1)
+        val scale = peak.maxOf { kotlin.math.abs(it ?: 0) }.coerceAtLeast(1)
         repeat(6) { i ->
             val row = 96 + 45 * i
             box(403, row - 30, 382, 1, GRID)
             center(422, row, (i + 1).toString(), 22, SILVER)
             box(450, row - 13, 61, 6, GRID, 3)
-            val width = (kotlin.math.abs(current[i]) * 61 / scale).coerceAtMost(61)
+            val now = current[i].takeIf { ready }
+            val high = peak[i].takeIf { ready }
+            val width = (kotlin.math.abs(now ?: 0) * 61 / scale).coerceAtMost(61)
             if (width > 0) box(450, row - 13, width, 6, SENSOR_COOLANT, 3)
-            center(559, row, angle(current[i]), 24, WHITE, true, 75)
-            center(639, row, angle(peak[i]), 23, SILVER, width = 74)
+            center(559, row, now?.let(::angle) ?: "—", 24, WHITE, true, 75)
+            center(639, row, high?.let(::angle) ?: "—", 23, SILVER, width = 74)
             center(737, row, f.misfires[i + 1]?.toString() ?: "—", 25, WHITE, true, 98)
         }
-    }
-
-    private fun coolingAndMisfires(f: PanelFrame) {
-        center(520, 31, "PEAK", 17, SILVER, true)
-        center(624, 31, "Δ 5 MIN", 17, SILVER, true)
-        center(734, 31, "Δ OUTSIDE", 17, SILVER, true)
-        listOf(COOLER_1, COOLER_2).forEachIndexed { i, c ->
-            val y = 75 + i * 44
-            val ink = if (i == 0) SENSOR_COOLANT else WHITE
-            val delta = f.values[c]?.let { t -> f.values[AMBIENT]?.let { t - it } }
-            marker(416, y - 8, ink)
-            label(432, y, "B${i + 1}", 21, ink, bold = true)
-            center(520, y, f.reading(c, true, "°"), 28, ink, true, 86)
-            center(624, y, signed(f.change5m(c)), 28, ink, true, 96)
-            center(734, y, signed(delta), 28, ink, true, 96)
-        }
-        box(404, 140, 378, 1, EDGE)
-        center(593, 173, "MISFIRES · DRIVE CYCLE", 19, SILVER, true)
-        repeat(6) { i ->
-            val x = 413 + (i % 3) * 128
-            val y = 224 + (i / 3) * 55
-            label(x, y, "C${i + 1}", 18, SILVER)
-            center(x + 72, y + 1, f.misfires[i + 1]?.toString() ?: "—", 31, WHITE, true, 80)
-        }
-        center(593, 325, "Knock retard unavailable", 18, GREY)
     }
 
     private fun PanelFrame.gear() = values[GEAR_INDEX]?.takeUnless { it == 0 }?.toString() ?: "—"
@@ -372,7 +349,7 @@ internal abstract class PanelDesign {
         center(330, 145, "GEAR INDEX", 18, SILVER, true, 143)
         center(330, 240, f.gear(), 108, WHITE, true, 140)
         box(409, 137, 1, 99, EDGE)
-        center(523, 145, "BOOST · bar", 19, SILVER, true)
+        center(523, 145, "${f.pressureLabel} · bar", 19, SILVER, true)
         center(523, 229, if (f.demo) "+0.74" else f.boost.asBar(unit = false), 62, WHITE, true, 210)
         box(637, 137, 1, 99, EDGE)
         center(712, 145, f.instruments.trackLabel, 20, SILVER, true, 140)

@@ -16,5 +16,11 @@ for metric display are shared under Creative Commons Attribution-ShareAlike
 The additional license texts are in licenses/ in the source distribution
 and in assets/ in the APK.
 
-Vehicle illustrations include AI-generated artwork. Product names and
-trademarks belong to their respective owners. This is an independent project.
+Garage model (s4_b85.glb) and preview (images/garage.png)
+Directed by manczakw and created with OpenAI Codex and Blender.
+Distributed unchanged under the Apache License, Version 2.0.
+https://github.com/manczakw/s4-b85-3d-model/tree/516f761bb224ccbb4a6bf1fd0d6f67eb530164a2
+
+Vehicle illustrations include AI-generated artwork. Audi, Michelin, Zimmermann
+and Akebono names and marks belong to their respective owners. This independent
+project grants no rights to those marks.

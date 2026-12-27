@@ -2,85 +2,69 @@
 
 **Android Auto dashboards for the Audi S4 B8.5 with live Bluetooth OBD-II readings and factory rotary controls.**
 
-Five panels show temperatures, boost and engine speed on the car’s existing screen. The app targets the 3.0 TFSI engine and DL501 gearbox. Turn the dial to focus an arrow, then press to switch panels.
+Watch your S4 warm up on the car’s existing screen. Turn the dial to focus an arrow, then press to switch dashboards.
 
-[**Download the signed APK**](https://github.com/manczakw/s4tellite/releases/download/v0.23.2/s4tellite.apk) · [Release and source code](https://github.com/manczakw/s4tellite/releases/tag/v0.23.2) · [APK checksum](SHA256SUMS)
+[**Download the signed APK**](https://github.com/manczakw/s4tellite/releases/download/v0.26.0/s4tellite.apk) · [Release 0.26.0](https://github.com/manczakw/s4tellite/releases/tag/v0.26.0) · [APK checksum](SHA256SUMS)
 
-**Using the car screen?** Save the APK in Downloads and follow the [Android Auto setup](#android-auto-setup) before opening it. For the [phone preview](#phone-preview), you can open the APK directly.
+![Exterior Cutaway DEMO showing oil and gearbox temperatures, coolant, charge air and phone battery](images/cutaway.png)
 
-![Exterior Cutaway DEMO showing engine oil and transmission temperatures on the drivetrain](images/cutaway.png)
+## Install on your phone
 
-## How it works
+1. On **Android 12 or later**, open **s4tellite.apk** from **Downloads**. Tap **Install** or **Update**.
+2. If prompted, [allow installs](https://support.google.com/android/answer/9457058) for your browser or file manager. Turn that permission off afterwards.
+3. Open **s4tellite → MMI** and tap a **DEMO** preview. Try all five dashboards without a car or scanner.
 
-The **app runs on your Android phone**. A Vgate iCar Pro 2S Bluetooth OBD-II scanner plugs into the car’s diagnostic port. The phone reads the scanner over Bluetooth and sends the dashboard to the car through Android Auto. You can use wireless Android Auto and the scanner together. Nothing needs to be installed on the car.
+## New in 0.26.0
 
-**Try it without a car** by opening **Preview five panels · DEMO** on your phone. The images here use simulated readings. The cutaway above colours the engine by oil temperature and the gearbox by estimated transmission fluid temperature. The axles and rear differential are illustrations.
+<img align="right" width="260" src="images/garage.png" alt="The 3D Audi S4 model used in Garage">
+
+- **Garage** opens first. Drag the S4 to rotate it 360°. Tap for the cutaway or select a temperature for its history.
+- **Track** switches between RPM, boost and the phone’s G-force meter.
+- **Diagnostics** saves your latest report and any emissions codes you read.
+- **MMI** lets you choose which dashboard opens in the car.
+
+<br clear="right">
+
+## Five dashboards
+
+The cutaway colours the engine by oil temperature and the gearbox by estimated fluid temperature. All previews show simulated **DEMO** readings.
 
 | Exterior Plus | Warm-up history |
 | --- | --- |
-| ![Exterior Plus DEMO with four temperatures, peaks, supply voltage and phone battery](images/exterior.png) | ![Warm-up DEMO with 20 minutes of oil, coolant and gearbox temperature history](images/warm-up.png) |
-| Check current and peak temperatures, phone battery and supply voltage. | Compare oil, coolant and transmission temperatures over 20 minutes. |
+| ![Exterior Plus DEMO with four temperatures, peaks, supply voltage and phone battery](images/exterior.png) | ![Warm-up DEMO with 20 minutes of oil, coolant and gearbox temperatures](images/warm-up.png) |
+| Check current and peak temperatures at a glance. | Compare three temperatures over 5, 10 or 20 minutes. |
 
 | Charge & timing | Track ribbon |
 | --- | --- |
-| ![Charge air DEMO with both cooler banks, six ignition corrections and misfire counters](images/charge.png) | ![Track DEMO with an RPM ribbon, gear index, boost and a G-force dial](images/track.png) |
-| Compare both cooler banks and check ignition corrections and misfires by cylinder. | See RPM, gear index, estimated boost and the phone’s G-force dial. |
+| ![Charge and timing DEMO with both cooler banks and six cylinders](images/charge.png) | ![Track DEMO with RPM, gear index, boost and a G-force dial](images/track.png) |
+| Compare both cooler banks, ignition corrections and misfire counts. | See RPM, gear index, estimated boost and G-force. |
 
 ## Android Auto setup
 
-On **Android 12 or later**, download **s4tellite.apk** from the [release assets](https://github.com/manczakw/s4tellite/releases/tag/v0.23.2). Leave it in **Downloads**. The ZIP and tar.gz files contain source code.
+Live readings start on the car screen. Designed for the **3.0 TFSI and DL501** with a **Vgate iCar Pro 2S** Bluetooth scanner.
 
-An ordinary APK install worked on the phone but left s4tellite out of the car launcher. The following **no-root** setup worked with an earlier build on a Samsung phone. It uses two independent tools. This public build still needs an in-car check.
+**Android Auto may hide a GitHub install** under its [trusted source rules](https://developer.android.com/training/cars/testing). In-car operation is unverified for this release.
 
-> **Before you start** — Shizuku grants powerful debugging access. [UnknownAuto](https://github.com/GitMag/UnknownAuto/blob/v1.7/README.md) uses it to make Android report Google Play as the installer of a GitHub APK. This is unofficial, outside [Google’s supported installation process](https://developer.android.com/training/cars/testing), and may stop working after updates. Only proceed if you trust both tools. Keep Play Protect enabled and stop if a security check blocks installation.
+1. Park, close other OBD apps, plug in the scanner and switch on the ignition. Pair **Android-Vlink** over Bluetooth.
+2. In **Garage**, tap **Allow Nearby devices**. Connect Android Auto and open **s4tellite** from the car menu. Choose **Vgate → Connect** if needed.
+3. Choose **Back → Vgate → Stop** before moving.
 
-### 1. Start Shizuku
+Readings are experimental, read-only and depend on controller software. Use the factory instruments for warnings.
 
-1. Disconnect from the car, join a trusted Wi-Fi network and install [Shizuku](https://shizuku.rikka.app/download/). No computer is needed.
-2. Enable **Developer options** on the phone. On Samsung, open **Settings → About phone → Software information** and tap **Build number** seven times.
-3. In Shizuku, find **Start via Wireless debugging**, tap **Pairing** and allow notifications.
-4. Open **Settings → Developer options → Wireless debugging**. Turn it on, open its details and select **Pair device with pairing code**.
-5. Leave the code visible. Pull down the notification shade on the same phone and enter the six digits in Shizuku’s notification. Keep the code private.
-6. Return to Shizuku, tap **Start** and check for **Shizuku is running**. If pairing fails, see the [Shizuku guide](https://shizuku.rikka.app/guide/setup/).
+<a id="build-locally"></a>
+<details>
+<summary>Build locally</summary>
 
-### 2. Install s4tellite with UnknownAuto
-
-1. Download **UnknownAuto-1.7.apk** from [UnknownAuto 1.7 → Assets](https://github.com/GitMag/UnknownAuto/releases/tag/v1.7) and open it. If prompted, temporarily allow **Install unknown apps** for the browser or file manager opening that file.
-2. Open **UnknownAuto → Load APK or XAPK** and select **Downloads → s4tellite.apk**. Verify the package is `dev.s4tellite` and the version is `0.23.2`.
-3. Tap **Install**. If prompted, authorize **UnknownAuto** in Shizuku and allow UnknownAuto to install apps. Confirm Android’s **Install** or **Update** prompt. Let security scans finish.
-4. Check the result in UnknownAuto. On the phone, open **Android Auto → Customize launcher** and enable **s4tellite** if listed. Reconnect Android Auto to refresh the car menu.
-
-### 3. Remove temporary access
-
-In Shizuku, revoke UnknownAuto’s authorization and stop the service. In **Wireless debugging → Paired devices**, forget the Shizuku pairing you just created, then turn off wireless debugging. Restore the **Install unknown apps** permissions you changed. Keep the car and scanner paired.
-
-For a future update, start Shizuku again and select the new signed APK in UnknownAuto. If Android reports a signature conflict, check the package and signing source before removing a working installation.
-
-## Phone preview
-
-For the demo alone, open **s4tellite.apk** from Downloads and tap **Install**. If prompted, temporarily allow **Install unknown apps** for the app opening the APK, then turn it off afterwards. Open **s4tellite → Preview five panels · DEMO**. The preview needs neither helper app, Bluetooth permission nor a scanner.
-
-## Connect to the car
-
-1. Park, plug in the scanner and switch on the ignition. Close other diagnostic apps. Pair **Android-Vlink** in the phone’s Bluetooth settings.
-2. Open **s4tellite**, tap **Allow Nearby devices** and grant access. Check that the app shows **Android-Vlink paired**.
-3. Connect Android Auto and select **s4tellite** from the car’s app menu. Live readings start from the car session. If auto-connect is off, choose **Vgate → Connect** and return to a dashboard.
-4. Use **Back** to open the menu. Choose **Vgate → Stop** before moving.
-
-**Missing from the car menu?** Check UnknownAuto’s result and the phone’s launcher list. If you opened the APK directly, follow the [Android Auto setup](#android-auto-setup). Android Auto’s own **Unknown sources** switch doesn’t apply to Car App Library apps like s4tellite.
-
-Readings are experimental and read-only. Availability depends on controller software. Transmission fluid temperature, boost and cylinder corrections need independent verification. Use the factory instruments for warnings.
-
-## Build locally
-
-Install **JDK 21**, Android SDK **Platform 36** and **Build Tools 35.0.0**. Set `JAVA_HOME` and `ANDROID_HOME` to the JDK and SDK directories. The included Gradle wrapper downloads dependencies on the first build.
+With JDK 21, Android SDK Platform 36 and Build Tools 35.0.0 installed, set `JAVA_HOME` and `ANDROID_HOME`, then run
 
 ```sh
-git clone --branch v0.23.2 --depth 1 https://github.com/manczakw/s4tellite.git
+git clone --branch v0.26.0 --depth 1 https://github.com/manczakw/s4tellite.git
 cd s4tellite
 ./gradlew :app:assembleDebug
 ```
 
-On Windows use `gradlew.bat :app:assembleDebug`. Copy `app/build/outputs/apk/debug/app-debug.apk` to the phone and open it as above. A local debug build uses a different signing key and cannot update the signed release in place.
+On Windows use `gradlew.bat :app:assembleDebug`. The output is `app/build/outputs/apk/debug/app-debug.apk`. Its debug signature cannot update the signed release.
 
-[Code map and checks](AGENTS.md) · [Source index](llms.txt) · [Apache 2.0](LICENSE) · [OBDb signal definitions and third-party credits](NOTICE)
+</details>
+
+[Apache 2.0](LICENSE) · [3D model](https://github.com/manczakw/s4-b85-3d-model) · [OBDb definitions and credits](NOTICE)

@@ -8,10 +8,12 @@ internal fun gaugePressure(a: Int?, b: Int?, baroKpa: Int?): Int? {
     return maxOf(a, b) - 32 * baroKpa
 }
 
+// Half of 0.01 bar in 1/32 kPa counts. Never show signed zero or call it vacuum.
+internal const val HALF_BAR_DIGIT = 16
+
 internal fun Int?.asBar(unit: Boolean = true): String {
     if (this == null) return "—"
-    // Half a display increment is 16 counts. Avoid a signed zero.
-    val number = if (this in -15..15) "0.00" else String.format(Locale.ROOT, "%+.2f", this / 3200.0)
+    val number = if (this > -HALF_BAR_DIGIT && this < HALF_BAR_DIGIT) "0.00" else String.format(Locale.ROOT, "%+.2f", this / 3200.0)
     return if (unit) "$number bar" else number
 }
 
@@ -21,27 +23,45 @@ internal enum class Panel(val title: String) {
     SIDE("Charge & timing"), TRACK("Track ribbon");
 
     val usesMotion get() = this == TRACK
+    val showsPhone get() = this == DRIVETRAIN || this == EXTERIOR
 
     fun step(delta: Int): Panel = entries[Math.floorMod(ordinal + delta % entries.size, entries.size)]
 
     companion object {
+        const val LAST_USED = "lastUsed"
         val first get() = entries.first()
         fun saved(name: String?, fallback: Panel = first) = entries.firstOrNull { it.name == name } ?: fallback
+        fun starting(choice: String?, last: String?) = saved(if (choice == LAST_USED) last else choice)
     }
 }
 
-// A hidden session closes its socket. Only restart a link that was still wanted.
+// Only an established link can wait for a brief return to the same host session.
 internal class CockpitLaunch(val first: Panel, val automatic: Boolean) {
-    private var pending = automatic
+    enum class Action { CONNECT, RESUME, IDLE }
 
-    fun onShow(): Boolean {
-        val connect = pending
-        pending = false
-        return connect
+    val pauseLimitMs = Channel.OIL.freshMs()
+    private var pending = automatic
+    private var resumeBefore = 0L
+
+    fun onShow(nowMs: Long, running: Boolean): Action {
+        val action = when {
+            running && nowMs < resumeBefore -> Action.RESUME
+            pending -> Action.CONNECT
+            else -> Action.IDLE
+        }
+        clear()
+        return action
     }
 
-    fun onHide(wasRunning: Boolean) {
-        pending = automatic && wasRunning
+    fun clear() {
+        pending = false
+        resumeBefore = 0L
+    }
+
+    fun onHide(nowMs: Long, running: Boolean, polling: Boolean): Boolean {
+        pending = automatic && running
+        resumeBefore = if (running && polling) nowMs + pauseLimitMs else 0L
+        return resumeBefore > 0
     }
 }
 
@@ -66,6 +86,8 @@ internal data class PanelFrame(
     val instruments: MotionPanel = MotionPanel()
 ) {
     val boost: Int? get() = gaugePressure(values[Channel.PRESSURE_A], values[Channel.PRESSURE_B], values[Channel.BARO_KPA])
+    // Use the display precision so a rounded zero is never labelled vacuum.
+    val pressureLabel get() = if (!demo && (boost ?: 0) <= -HALF_BAR_DIGIT) "VACUUM" else "BOOST"
     val hasKnock get() = PollGroup.KNOCK.channels.all { it in values && it in peaks }
 
     fun withDemoTemperature(channel: Channel, celsius: Int): PanelFrame {

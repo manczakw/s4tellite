@@ -1,9 +1,7 @@
 <resources>
     <string name="wordmark"><font color="#ff4754">s4</font>tellite</string>
-    <string name="subtitle">VGATE   /   COCKPIT   /   %1$s</string>
-    <string name="beside_buttons">Place readings beside MMI arrows</string>
-    <string name="first_panel">STARTING PANEL</string>
     <string name="choose_start">Choose the starting panel</string>
+    <string name="last_used">Last used</string>
     <string name="choose_panel">Switch panel</string>
     <string name="panel_picker">%1$s ▾</string>
     <string name="panel_number">%1$d / %2$d</string>
@@ -32,10 +30,6 @@
     <string name="motion_zero">Zero &amp; reset peak</string>
     <string name="motion_mount">Mount</string>
     <string name="mirror">View MMI readings</string>
-    <string name="auto_connect">Auto-connect to Vgate on MMI open</string>
-    <string name="auto_hint">Applies to the next MMI session. The car remembers your last dashboard. Choose a different one above.</string>
-    <string name="preview_hint">DEMO leaves your saved dashboard unchanged. Try Oil and ATF on Exterior Cutaway or RPM on Track.</string>
-    <string name="adapter">BLUETOOTH ADAPTER</string>
     <string name="permission_needed">Allow Nearby devices to find your paired Vgate.</string>
     <string name="allow">Allow Nearby devices</string>
     <string name="permission_settings">Open Permissions and allow Nearby devices.</string>
@@ -43,20 +37,20 @@
     <string name="check_bluetooth">Turn on Bluetooth and check that exactly one Android-Vlink is paired.</string>
     <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="paired">Android-Vlink paired</string>
-    <string name="android_auto">ANDROID AUTO</string>
     <string name="checking">Checking connection…</string>
     <string name="connected">Connected</string>
     <string name="disconnected">Disconnected</string>
-    <string name="car_session">MMI SESSION</string>
     <string name="parked">WHILE PARKED</string>
-    <string name="steps">Close other diagnostic apps. Switch on the ignition and connect wireless Android Auto. Open %1$s on the MMI while parked.\n\nWith auto-connect on, wait for readings on your dashboard. Press the dial on an arrow to switch panels. Back opens the menu. For a manual start, choose Vgate → Connect, then go back and pick a panel.\n\nChoose Vgate → Stop before moving. You can copy the report below after disconnecting.</string>
+    <string name="steps">Close other diagnostic apps. Switch on the ignition and open %1$s in Android Auto while parked. If auto-connect is off, choose Vgate → Connect.\n\nTurn the dial to focus an arrow and press to switch panels. Back opens the menu.\n\nChoose Vgate → Stop before moving. Open Diagnostics on your phone to review the last report.</string>
     <string name="report_title">MMI DIAGNOSTIC REPORT</string>
-    <string name="report_hint">Startup times, sensor results, refresh rates, retries and the latest decoded gear index stay on this phone. No raw replies or vehicle IDs.</string>
+    <string name="report_hint">Samples may come from different times. Copy after Stop. Clearing removes only phone reports.</string>
     <string name="no_report">No report yet. Open s4tellite on the MMI and start a Vgate session.</string>
     <string name="copy_report">Copy report</string>
-    <string name="clear_report">Clear</string>
-    <string name="confirm_clear">Clear saved MMI reports from this phone?</string>
+    <string name="expand_report">Show full report</string>
+    <string name="collapse_report">Show summary</string>
+    <string name="clear_report">Clear reports</string>
+    <string name="confirm_clear">Remove saved reports from this phone? Vehicle fault codes stay unchanged.</string>
     <string name="copied">Report copied</string>
-    <string name="limits">Android Auto may hide an installed app. Read-only, unverified readings. Oil is calculated, ATF provisional. Charge air shows the warmer of two cooler sensors. Misfires cover the current or most recent drive cycle where supported. Boost uses the higher measured pressure minus atmosphere. KNOCK ADJ · TEST shows six experimental signed corrections. Cylinder order, scale and sign need confirmation. Missing readings stay blank.\n\nCutaway colours in °C\nOil · Blue below 80, green 80–120, yellow 121–129, red from 130.\nATF defaults · Blue below 60, green 60–109, yellow 110–119, red from 120.\n\nDisplay only. Factory warning points are unverified. Grey means missing data. Only the gearbox housing follows ATF. Both axles, the propshaft and the rear differential stay green as artwork. Track colours change at 5,000 and 6,000 RPM and give no shift or limiter advice.</string>
-    <string name="credits">Audi measurement definitions adapted from OBDb / Audi-S4 and Audi-A7 under CC BY-SA 4.0.\nhttps://github.com/OBDb/Audi-S4\nhttps://github.com/OBDb/Audi-A7\nhttps://creativecommons.org/licenses/by-sa/4.0/</string>
+    <string name="limits">Android Auto may hide an installed app. Read-only, unverified readings. Oil temperature is the ECU estimate and can differ from the cluster. ATF is provisional. Charge air shows the warmer of two cooler sensors. Misfires cover the current or most recent drive cycle where supported. BOOST and VACUUM use the higher measured pressure minus atmosphere. Negative values mean below ambient. Peak boost needs a positive reading. KNOCK ADJ · TEST shows six experimental signed corrections. Cylinder order, scale and sign need confirmation. Dashes mean missing readings.\n\nCutaway colours in °C\nOil · Blue below 80, green 80–120, yellow 121–129, red from 130.\nATF defaults · Blue below 60, green 60–109, yellow 110–119, red from 120.\n\nDisplay only. Factory warning points are unverified. Grey means missing data. Only the gearbox housing follows ATF. Both axles, the propshaft and the rear differential stay green as artwork. Track colours change at 5,000 and 6,000 RPM and give no shift or limiter advice.</string>
+    <string name="credits">Garage model by manczakw · Apache 2.0\n\nAudi measurement definitions adapted from OBDb / Audi-S4 and Audi-A7 under CC BY-SA 4.0.\nhttps://github.com/OBDb/Audi-S4\nhttps://github.com/OBDb/Audi-A7\nhttps://creativecommons.org/licenses/by-sa/4.0/</string>
 </resources>

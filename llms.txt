@@ -2,7 +2,7 @@
 
 > Android Auto dashboards for the Audi S4 B8.5 with live Bluetooth OBD-II readings and factory rotary controls.
 
-Kotlin app for Android 12 and later. The phone connects to a Vgate iCar Pro 2S and projects five panels to the car. The phone preview uses synthetic DEMO values. Live readings are experimental, read-only and dependent on controller support.
+Kotlin app for Android 12 and later. The phone connects to a Vgate iCar Pro 2S and projects five panels to the car. Garage shows a rotating 3D model and temperature history. Track shows RPM, pressure and G-force. Diagnostics keeps the last report locally. MMI previews use synthetic DEMO values. Live readings are experimental, read-only and dependent on controller support.
 
 ## Start here
 
@@ -14,6 +14,7 @@ Kotlin app for Android 12 and later. The phone connects to a Vgate iCar Pro 2S a
 
 - [Android configuration](https://github.com/manczakw/s4tellite/blob/main/app/build.gradle.kts) — Package, SDK levels and dependencies.
 - [Manifest](https://github.com/manczakw/s4tellite/blob/main/app/src/main/AndroidManifest.xml) — Phone activities, permissions and car service.
+- [Phone tabs](https://github.com/manczakw/s4tellite/blob/main/app/src/main/java/dev/s4tellite/reader/SetupActivity.kt) — Garage, Track, Diagnostics and MMI setup.
 - [Car session](https://github.com/manczakw/s4tellite/blob/main/app/src/main/java/dev/s4tellite/reader/LiveService.kt) — Connection lifecycle and Android Auto screens.
 - [Sensor reads](https://github.com/manczakw/s4tellite/blob/main/app/src/main/java/dev/s4tellite/reader/TemperaturePoller.kt) — Support checks, OBD-II replies and Audi measurements.
 - [Reading state](https://github.com/manczakw/s4tellite/blob/main/app/src/main/java/dev/s4tellite/reader/Monitor.kt) — Freshness, peaks and history.

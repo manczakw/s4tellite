@@ -1,0 +1,11 @@
+<resources>
+    <string name="config_title">MMI setup</string>
+    <string name="config_subtitle">Audi S4 · Android Auto</string>
+    <string name="config_preview">%1$s · DEMO</string>
+    <string name="config_set_start">Set as starting panel</string>
+    <string name="config_starting">✓  Starting panel</string>
+    <string name="config_start">Start on</string>
+    <string name="config_auto">Auto-connect to Vgate</string>
+    <string name="config_beside">Readings beside arrows</string>
+    <string name="config_colours">ATF colours</string>
+</resources>

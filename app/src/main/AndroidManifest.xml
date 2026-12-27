@@ -4,7 +4,7 @@
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <application android:allowBackup="false" android:label="@string/app_name"
-        android:icon="@drawable/ic_live" android:theme="@style/LiveTheme">
+        android:icon="@mipmap/ic_s4tellite" android:theme="@style/LiveTheme">
         <!-- Keep the same rotation sensor session while placing the phone in the holder. -->
         <activity android:name=".MotionTestActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize" />

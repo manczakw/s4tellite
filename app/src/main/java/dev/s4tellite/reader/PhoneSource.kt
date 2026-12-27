@@ -21,4 +21,4 @@ internal class PhoneSource private constructor(app: Context) : LiveData<PhoneVit
 }
 
 internal fun PhoneVitals.applyTo(panel: Panel, car: PanelFrame): PanelFrame =
-    if (panel == Panel.EXTERIOR && !car.demo) car.copy(instruments = MotionPanel(phone = this)) else car
+    if (panel.showsPhone && !car.demo) car.copy(instruments = MotionPanel(phone = this)) else car

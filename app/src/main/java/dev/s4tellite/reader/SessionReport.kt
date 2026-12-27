@@ -2,6 +2,9 @@ package dev.s4tellite.reader
 
 import java.util.Locale
 
+private const val DETAILS = "\nRun diagnostics\n"
+internal fun String.reportPreview() = substringBefore(DETAILS).trimEnd()
+
 // Accumulate intervals between successes on one socket. Keep totals across reconnects.
 private class Cadence {
     var previousAt: Long? = null
@@ -80,10 +83,7 @@ private class ChannelResult {
                 return
             }
         }
-        status = when (reason) {
-            "No reply", "No data", "Invalid reply", "Slot absent", "Rejected", "No measurement", "Set incomplete" -> reason
-            else -> "Unavailable"
-        }
+        status = safeReason(reason)
         if (attempted) {
             attempts++
             trailingMisses++
@@ -92,16 +92,19 @@ private class ChannelResult {
 }
 
 // Each attempt starts its own clock, excluding time spent waiting for a retry.
-private class Startup(private val start: Long) {
+private class Startup(val start: Long) {
     private var stageStart = start
     private val stages = mutableListOf<String>()
-    private var firstReading: Long? = null
+    var firstReading: Long? = null
+        private set
     private var firstSweep: Long? = null
     private var search: String? = null
     private var protocolAt: Long? = null
     private var followingPages: Long? = null
     private var coolantPosted: Long? = null
     private var cornersPosted: Long? = null
+    private var firstFrame: String? = null
+    private var unfinished: String? = null
 
     fun protocol(event: LiveEvent.Protocol, now: Long) {
         protocolAt = now
@@ -110,6 +113,7 @@ private class Startup(private val start: Long) {
     }
 
     fun posted(panel: Panel, frame: PanelFrame, now: Long) {
+        if (firstFrame == null && frame.values.isNotEmpty()) firstFrame = "${panel.title} ${now - start} ms"
         if (panel != Panel.EXTERIOR && panel != Panel.DRIVETRAIN) return
         if (Channel.COOLANT !in frame.values) return
         if (coolantPosted == null) coolantPosted = now - start
@@ -131,10 +135,18 @@ private class Startup(private val start: Long) {
         if (firstSweep == null) firstSweep = nowMs - start
     }
 
+    fun end(phase: String, nowMs: Long) {
+        if (firstSweep == null && unfinished == null) {
+            unfinished = "$phase after ${nowMs - stageStart} ms · total ${nowMs - start} ms"
+        }
+    }
+
     fun text() = buildString {
         stages.forEach { append(" · $it") }
         firstReading?.let { append(" · first reading $it ms") }
         firstSweep?.let { append(" · first round $it ms") }
+        unfinished?.let { append(" · ended during $it") }
+        firstFrame?.let { append("\n  First data frame posted · $it") }
         search?.let { append("\n  $it") }
         followingPages?.let { append(" · remaining support pages $it ms") }
         coolantPosted?.let { append("\n  Exterior posted · coolant $it ms") }
@@ -142,8 +154,13 @@ private class Startup(private val start: Long) {
     }
 }
 
-// One monitoring run. The only value retained is the decoded gear index, never a selector claim.
+// One monitoring run. Store compact historical measurements separately from live Monitor state.
 internal class SessionReport {
+    private val measurements = MeasurementSummary()
+    private val checks = ConnectionChecks()
+    private val trackDelay = TrackDelay()
+    private var previousConnection: String? = null
+    private var completedOnSocket = false
     private var phase = "Starting"
     private var ended = false
     private val startups = mutableListOf<Startup>()
@@ -171,18 +188,50 @@ internal class SessionReport {
     private var largestGap: StripSpace? = null
     private val rpmReads = RpmChanges()
     private val rpmPosts = RpmChanges()
-    private var boostPosted = false
+    private var minPostedPressure: Int? = null
+    private var maxPostedPressure: Int? = null
+    private var pausedAt: Long? = null
+    private var resumes = 0
+    private var lastPauseMs = 0L
+    private var closedWhileHidden = false
     private var knockPosted = false
 
+    fun pause(nowMs: Long) {
+        if (!ended && pausedAt == null) pausedAt = nowMs
+    }
+
+    fun resume(nowMs: Long) {
+        val start = pausedAt ?: return
+        if (ended || nowMs < start) return
+        pausedAt = null
+        lastPauseMs = nowMs - start
+        resumes++
+        // Exclude the hidden interval even if one in-flight request finished after pause.
+        profile = null
+        rpmReads.reset()
+        rpmPosts.reset()
+        trackDelay.reset()
+        roundCadence.previousAt = null
+        for (result in results.values) result.cadence.previousAt = null
+    }
+
     fun recordFrame(panel: Panel, frame: PanelFrame, layout: StripSpace, nowMs: Long) {
-        if (ended || frame.demo) return
-        if (panel == Panel.TRACK && frame.boost != null) boostPosted = true
+        if (ended || pausedAt != null || frame.demo) return
+        if (panel == Panel.TRACK) frame.boost?.let {
+            minPostedPressure = minOf(minPostedPressure ?: it, it)
+            maxPostedPressure = maxOf(maxPostedPressure ?: it, it)
+        }
         if (panel == Panel.SIDE && frame.hasKnock) knockPosted = true
         stripModes += layout.mode
         if (layout.gap >= (largestGap?.gap ?: 0)) largestGap = layout
         startups.lastOrNull()?.posted(panel, frame, nowMs)
-        if (panel == Panel.TRACK) rpmPosts.record(frame.values[Channel.RPM], nowMs)
-        else rpmPosts.reset()
+        if (panel == Panel.TRACK) {
+            rpmPosts.record(frame.values[Channel.RPM], nowMs)
+            trackDelay.posted(frame.values[Channel.RPM], nowMs)
+        } else {
+            rpmPosts.reset()
+            trackDelay.reset()
+        }
     }
 
     // Keep a mixed-panel visit useful. Never time the gap spent on another panel or socket.
@@ -196,8 +245,10 @@ internal class SessionReport {
         if (panel != Panel.TRACK) {
             rpmReads.reset()
             rpmPosts.reset()
+            trackDelay.reset()
         } else if (Channel.RPM in event.values || Channel.RPM in event.unavailable) {
             rpmReads.record(event.values[Channel.RPM], nowMs)
+            trackDelay.received(event.values[Channel.RPM], nowMs, event.elapsedMs)
         }
         if (panel == null) return
         val rates = byPanel.getOrPut(panel) {
@@ -229,18 +280,27 @@ internal class SessionReport {
     }
 
     fun record(event: LiveEvent, nowMs: Long) {
-        if (ended) return
+        if (ended || event == LiveEvent.Connecting && phase == "Connecting") return
+        if (event == LiveEvent.Connecting && completedOnSocket) {
+            // Keep one bounded, clearly separated snapshot if a retry loses a diagnostic page.
+            previousConnection = "Before retry · connection ${startups.size}\n" +
+                checks.text() + "\n" + measurements.text("Previous connection")
+            completedOnSocket = false
+        }
+        measurements.record(event, nowMs)
+        checks.record(event)
         when (event) {
             LiveEvent.Connecting -> {
-                if (phase == "Connecting") return
                 startups += Startup(nowMs)
                 phase = "Connecting"
                 profile = null
                 rpmReads.reset()
                 rpmPosts.reset()
+                trackDelay.reset()
                 individualReads = false
                 gearIndex = null
-                boostPosted = false
+                minPostedPressure = null
+                maxPostedPressure = null
                 knockPosted = false
                 misfireReplies.clear()
                 monitors = null
@@ -277,11 +337,13 @@ internal class SessionReport {
                 readings(event.values, event.unavailable, nowMs)
             }
             is LiveEvent.Monitors -> monitors = event.support
+            is LiveEvent.Inventory, is LiveEvent.Faults -> Unit
             is LiveEvent.Misfire -> if (event.cylinder in 1..6) {
-                // Preserve latest coverage on this socket only. Never save a counter.
+                // Preserve latest coverage on this socket separately from historical counts.
                 misfireReplies[event.cylinder] = event.count != null
             }
             is LiveEvent.Sample -> {
+                completedOnSocket = true
                 if (awaitingRecovery) recoveries++
                 awaitingRecovery = false
                 phase = "Polling"
@@ -302,6 +364,8 @@ internal class SessionReport {
                 lastUnavailable = event.unavailable.size
             }
             is LiveEvent.Retry -> {
+                startups.lastOrNull()?.end(phase, nowMs)
+                trackDelay.reset()
                 if (roundCadence.previousAt != null) interruptions++
                 roundCadence.previousAt = null
                 awaitingRecovery = true
@@ -309,6 +373,12 @@ internal class SessionReport {
                 phase = "Waiting to retry"
             }
             is LiveEvent.Stopped -> {
+                pausedAt?.let {
+                    lastPauseMs = (nowMs - it).coerceAtLeast(0)
+                    closedWhileHidden = true
+                    pausedAt = null
+                }
+                startups.lastOrNull()?.end(phase, nowMs)
                 val requested = event.reason == "Stopped by user" || event.reason == "MMI closed"
                 if (!requested && roundCadence.previousAt != null) interruptions++
                 phase = "${reason(event.reason)} · last stage $phase"
@@ -324,8 +394,42 @@ internal class SessionReport {
         else -> "Interrupted"
     }
 
+    private fun handoff(): String? {
+        val outcome = when {
+            pausedAt != null -> "paused"
+            closedWhileHidden -> "closed after $lastPauseMs ms"
+            resumes > 0 -> "last pause $lastPauseMs ms"
+            else -> return null
+        }
+        return "MMI hidden · resumes $resumes · $outcome"
+    }
+
+    fun phoneSnapshot(run: Long, now: Long) = PhoneSnapshot(
+        run, startups.firstOrNull()?.let { (now - it.start).coerceAtLeast(0) / 1000 } ?: 0,
+        startups.lastOrNull()?.firstReading, retries.size, ended, checks.channelResults(),
+        listOf(FaultKind.STORED, FaultKind.PENDING).flatMap { kind ->
+            listOf("7E8", "7E9").map { checks.faultText(kind, it, false) }
+        }, measurements.snapshot()
+    )
+
+    // One bounded comparison for the next run. Never include old readings or earlier summaries.
+    fun timingSummary(run: Long): String = buildString {
+        appendLine("Run $run · $phase · attempts ${startups.size} · retries ${retries.size}")
+        handoff()?.let { appendLine(it) }
+        byPanel[Panel.TRACK]?.get(Channel.RPM)?.text()?.let { appendLine("Track RPM polls · $it") }
+        trackDelay.text()?.let { appendLine(it) }
+    }.trimEnd()
+
     fun text(): String = buildString {
         appendLine(phase)
+        val availability = checks.text()
+        val history = measurements.text()
+        if (availability.isNotEmpty()) appendLine(availability)
+        if (history.isNotEmpty()) appendLine(history)
+        previousConnection?.let { appendLine("\n$it") }
+        if (availability.isNotEmpty() || history.isNotEmpty() || previousConnection != null) {
+            append(DETAILS)
+        }
         val stripSeen = stripModes.any { it == StripMode.EXPOSED || it == StripMode.RESERVED || it == StripMode.BESIDE }
         appendLine("Idle strip rendered · ${if (stripSeen) "yes" else "not observed"}")
         largestGap?.let {
@@ -337,10 +441,15 @@ internal class SessionReport {
             if (timings.isNotEmpty()) appendLine("Startup ${index + 1}$timings")
         }
         retries.forEach { appendLine("Retry · $it") }
+        handoff()?.let { appendLine(it) }
         rpmReads.text()?.let { appendLine("Track RPM reads · $it") }
         rpmPosts.text()?.let { appendLine("Track RPM posted · $it") }
+        trackDelay.text()?.let { appendLine(it) }
         fun posted(observed: Boolean) = if (observed) "yes" else "not observed"
-        appendLine("Latest connection · Track boost posted · ${posted(boostPosted)} · six knock candidates posted · ${posted(knockPosted)}")
+        appendLine("Latest connection · Track boost posted · ${posted(minPostedPressure != null)} · six knock candidates posted · ${posted(knockPosted)}")
+        if (minPostedPressure != null) {
+            appendLine("Track gauge pressure posted · ${minPostedPressure.asBar()} … ${maxPostedPressure.asBar()}")
+        }
         monitors?.let { support ->
             val label = support.advertised?.let { "$it/6 cylinders advertised" } ?: "No usable support reply"
             appendLine("Mode 06 support · $label")
@@ -383,13 +492,16 @@ internal data class SavedReports(val withReadings: String? = null, val laterAtte
     fun store(snapshot: String, hasReadings: Boolean) =
         if (hasReadings) SavedReports(snapshot) else copy(laterAttempt = snapshot)
 
-    fun text(): String = listOfNotNull(
-        laterAttempt?.let { "Last attempt · no complete round\n$it" },
-        withReadings?.let { "Last run with readings\n$it" }
-    ).joinToString("\n\n")
+    fun text(compact: Boolean = false): String {
+        fun view(text: String) = if (compact) text.reportPreview() else text
+        return listOfNotNull(
+            laterAttempt?.let { "Last attempt · no complete round\n${view(it)}" },
+            withReadings?.let { "Last run with readings\n${view(it)}" }
+        ).joinToString("\n\n")
+    }
 }
 
-private val Channel.label: String get() = when (this) {
+internal val Channel.label: String get() = when (this) {
     Channel.COOLANT -> "Engine coolant"
     Channel.TCU_COOLANT -> "Coolant (gearbox reply)"
     Channel.COOLANT_1 -> "Coolant S1"
@@ -415,6 +527,8 @@ private val Channel.label: String get() = when (this) {
     Channel.SHORT_B2 -> "Short trim B2"
     Channel.LONG_B2 -> "Long trim B2"
     Channel.MIL -> "Emissions status"
+    Channel.CAT_B1 -> "Catalyst B1 S1"
+    Channel.CAT_B2 -> "Catalyst B2 S1"
     Channel.INLET_A -> "Compressor inlet A"
     Channel.RATIO_1 -> "O2 ratio sensor 1"
     Channel.RATIO_5 -> "O2 ratio sensor 5"

@@ -1,0 +1,24 @@
+<resources>
+    <string name="phone_help">Help and app information</string>
+    <string name="phone_connection">Connection</string>
+    <string name="phone_connect_hint">While parked, close other OBD apps and open s4tellite on the MMI. Select Track ribbon there for fast RPM and pressure on both screens. Pairing alone does not start vehicle readings.</string>
+    <string name="phone_notes">Sensor notes</string>
+    <string name="phone_credits">Credits and licences</string>
+    <string name="phone_aa">Android Auto · %1$s</string>
+    <string name="phone_vgate">Vgate · %1$s</string>
+    <string name="phone_exterior">Exterior</string>
+    <string name="phone_drag">↔ Drag to rotate</string>
+    <string name="phone_rotate_left">Rotate left</string>
+    <string name="phone_rotate_right">Rotate right</string>
+    <string name="phone_angle">Car angle %1$d°</string>
+    <string name="phone_cutaway">Cutaway</string>
+    <string name="phone_no_data">No current reading. Open s4tellite on the MMI while parked. See Diagnostics for saved values.</string>
+    <string name="phone_switch">Show %1$s</string>
+    <string name="phone_temp">%1$s · %2$s · Peak %3$s</string>
+    <string name="phone_temp_summary">Current %1$s · Peak %2$s</string>
+    <string name="phone_no_history">Waiting for samples…</string>
+    <string name="phone_parked">Parked use · Unverified readings</string>
+    <string name="phone_faults">%1$s  ›</string>
+    <string name="phone_range">%1$d – %2$d °C</string>
+    <string name="phone_degree">%1$d°</string>
+</resources>

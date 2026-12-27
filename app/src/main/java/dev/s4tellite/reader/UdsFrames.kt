@@ -3,7 +3,7 @@ package dev.s4tellite.reader
 internal class UdsRejected(val nrc: Int) : Exception()
 
 // ATH1 retains the three-digit CAN ID and ISO-TP framing. Accept just one reply.
-internal fun isoTpPayload(lines: List<String>, responseId: String): List<Int> {
+internal fun isoTpPayload(lines: List<String>, responseId: String, minSingleSize: Int = 3): List<Int> {
     fun invalid(): Nothing = throw ObdFailure(Failure.FORMAT)
     fun String.isHex() = all { it in '0'..'9' || it in 'A'..'F' }
     if (responseId != "7E8" && responseId != "7E9") invalid()
@@ -17,7 +17,7 @@ internal fun isoTpPayload(lines: List<String>, responseId: String): List<Int> {
 
     val first = frame(lines.first())
     val payload = mutableListOf<Int>()
-    if (first[0] in 3..7) {
+    if (first[0] in minSingleSize..7) {
         val size = first[0]
         if (lines.size != 1 || (first.size != size + 1 && first.size != 8)) invalid()
         payload.addAll(first.subList(1, size + 1))

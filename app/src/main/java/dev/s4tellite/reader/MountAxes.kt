@@ -32,7 +32,7 @@ internal data class MountAxes(val right: Vec3, val forward: Vec3) {
     fun levelled(vertical: Vec3): MountAxes? {
         val next = vertical.normalized() ?: return null
         val cosine = up.dot(next)
-        if (cosine < 0.8660254f) return null // More than 30° merits a new reference.
+        if (cosine < MIN_LEVEL_COSINE) return null
         // For a vector perpendicular to up, Rodrigues' rotation simplifies to this projection.
         val k = right.dot(next) / (1f + cosine)
         val r = Vec3(
@@ -44,6 +44,7 @@ internal data class MountAxes(val right: Vec3, val forward: Vec3) {
     }
 
     companion object {
+        const val MIN_LEVEL_COSINE = 0.8660254f // More than 30° merits a new reference.
         val FLAT = MountAxes(Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f))
 
         // Gravity alone cannot determine yaw. Assume top forward when flat and back

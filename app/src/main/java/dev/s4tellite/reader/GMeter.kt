@@ -25,12 +25,13 @@ internal class GMeter(private val rawAccelerometer: Boolean = false, private val
         const val STALE_NS = 500_000_000L
         const val ZERO_NS = 600_000_000L
         const val SMOOTH_NS = 70_000_000.0
-        // Start a fresh stationary window on a tilt over 6°. A swivel cannot be detected here.
+        // Ignore transient tilts over 6°. A swivel cannot be detected here.
         const val RELEVEL_COSINE = 0.994522f
     }
 
     private var since = 0L
-    private var last = -1L
+    private var lastEvent = -1L
+    private var lastAccepted = -1L
     private var steadySince = 0L
     private var samples = 0
     private var baseline = Vec3(0f, 0f, 0f)
@@ -43,7 +44,7 @@ internal class GMeter(private val rawAccelerometer: Boolean = false, private val
 
     fun zero(now: Long) {
         since = now
-        last = -1L
+        lastAccepted = -1L
         samples = 0
         axes = null
         mismatch = false
@@ -53,16 +54,23 @@ internal class GMeter(private val rawAccelerometer: Boolean = false, private val
     }
 
     fun sample(at: Long, acceleration: Vec3, gravity: Vec3?) {
-        if (at < since || at <= last || !acceleration.length().isFinite()) return
+        if (at < since || at <= lastEvent || !acceleration.length().isFinite()) return
         val up = if (rawAccelerometer) acceleration else gravity ?: return
         val magnitude = up.length()
         if (!rawAccelerometer && (!magnitude.isFinite() || abs(magnitude - G) > 0.06f * G)) return
-        if (last >= 0 && at - last >= STALE_NS) zero(at)
+        lastEvent = at
+        if (lastAccepted >= 0 && at - lastAccepted >= STALE_NS) zero(at)
         // Only a separate gravity sensor may trigger re-levelling during use.
         // On the raw fallback, sustained acceleration must never be treated as tilt.
-        if (!rawAccelerometer && axes?.up?.let { it.dot(up) < RELEVEL_COSINE * magnitude } == true) zero(at)
-        val elapsed = at - last
-        last = at
+        val calibratedUp = axes?.up
+        if (!rawAccelerometer && calibratedUp != null) {
+            val cosine = calibratedUp.dot(up) / magnitude
+            // A bump must neither erase the peak nor extend the last good sample's lifetime.
+            if (cosine < MountAxes.MIN_LEVEL_COSINE) zero(at)
+            else if (cosine < RELEVEL_COSINE) return
+        }
+        val elapsed = at - lastAccepted
+        lastAccepted = at
         val mount = axes
         if (mount == null) {
             mismatch = false
@@ -91,7 +99,7 @@ internal class GMeter(private val rawAccelerometer: Boolean = false, private val
     }
 
     fun reading(now: Long): MotionReading = when {
-        now - maxOf(last, since) >= STALE_NS -> MotionReading(status = "Stale")
+        now - maxOf(lastAccepted, since) >= STALE_NS -> MotionReading(status = "Stale")
         mismatch -> MotionReading(status = "Check mount")
         axes == null -> MotionReading(status = "Hold still")
         else -> MotionReading(right, forward, peak, if (rawAccelerometer) "Live · accel" else "Live")

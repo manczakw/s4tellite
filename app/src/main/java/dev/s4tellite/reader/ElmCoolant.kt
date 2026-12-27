@@ -47,6 +47,7 @@ internal enum class Query(
     O2_1_VOLTAGE_RATIO("0124", 4), O2_5_VOLTAGE_RATIO("0128", 4),
     O2_1_CURRENT_RATIO("0134", 4), O2_5_CURRENT_RATIO("0138", 4), TARGET_RATIO("0144", 2),
     RUNTIME("011F", 2), COMPRESSOR_INLET("016F", 3), BOOST_CONTROL("0170", 10),
+    CAT_B1("013C", 2, liveOnly = true), CAT_B2("013D", 2, liveOnly = true),
     SPEED("010D", 1, liveOnly = true), LOAD("0104", 1, liveOnly = true),
     PEDAL("0149", 1, liveOnly = true), THROTTLE("0111", 1, liveOnly = true);
 
@@ -204,6 +205,20 @@ internal class ElmCoolant(input: InputStream, private val output: OutputStream) 
     fun readMisfire(command: MisfireCommand): List<Int> {
         check(inventory != null && header == AudiCommand.FUNCTIONAL)
         return isoTpPayload(exchange(command), "7E8")
+    }
+
+    fun readFaults(kind: FaultKind): Map<String, List<String>> {
+        check(header == AudiCommand.FUNCTIONAL)
+        val responders = checkNotNull(inventory).bySource.keys.intersect(setOf("7E8", "7E9"))
+        if (responders.isEmpty()) fail(Failure.UNSUPPORTED)
+        val lines = try {
+            exchange(kind)
+        } catch (e: ObdFailure) {
+            // A completed '?' rejection is local to this optional service.
+            if (e.reason == Failure.ADAPTER) fail(Failure.UNSUPPORTED)
+            throw e
+        }
+        return decodeFaults(kind, lines, responders)
     }
 
     // Last operation on this connection. A new Mode 01 scan requires a fresh adapter setup.

@@ -177,18 +177,25 @@ internal class CockpitRenderer(context: Context) : PanelDesign() {
         canvas.restoreToCount(save)
     }
 
-    override fun drive(x: Int, y: Int, width: Int, state: Drivetrain) {
+    // The phone garage and MMI preview share the same scaled artwork and colour cache.
+    fun garageBitmap(state: Drivetrain?): Bitmap? {
+        if (state == null) return vehicle
         if (lastDrive != state) {
             val bitmap = Bitmap.createBitmap(drivetrain.render(state),
                 DriveArtwork.WIDTH, DriveArtwork.HEIGHT, Bitmap.Config.ARGB_8888)
             tinted = bitmap.halfSize()
             lastDrive = state
         }
+        return tinted
+    }
+
+    override fun drive(x: Int, y: Int, width: Int, state: Drivetrain) {
+        val bitmap = checkNotNull(garageBitmap(state))
         val height = width * DriveArtwork.HEIGHT / DriveArtwork.WIDTH
         val save = canvas.save()
         canvas.scale(1f / stretch, 1f, WIDTH / 2f, 0f)
         fill(Ink.WHITE)
-        canvas.drawBitmap(checkNotNull(tinted), null, Rect(x, y, x + width, y + height), pen)
+        canvas.drawBitmap(bitmap, null, Rect(x, y, x + width, y + height), pen)
         canvas.restoreToCount(save)
     }
 

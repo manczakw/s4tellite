@@ -58,7 +58,6 @@ internal class PanelPicker(context: CarContext, private val session: VgateSessio
         for (panel in Panel.entries) {
             list.addItem(Row.Builder().setTitle(panel.title).setBrowsable(true)
                 .setOnClickListener(ParkedOnlyOnClickListener.create {
-                    savePreferredPanel(carContext, panel)
                     screenManager.push(PanelScreen(carContext, session, panel))
                 }).build())
         }
@@ -109,7 +108,7 @@ internal class PanelScreen(
     // The sticky battery read arrives synchronously. The first draw below uses it directly.
     private fun showPanel() {
         phoneStripVisible = false
-        if (demo == null && visible && panel == Panel.EXTERIOR && surface?.isValid == true) {
+        if (demo == null && visible && panel.showsPhone && surface?.isValid == true) {
             phone.observe(this, redrawPhone)
         } else {
             phone.removeObserver(redrawPhone)
@@ -231,7 +230,7 @@ internal class PanelScreen(
             return source.snapshot.applyTo(panel, car)
         }
         val car = session.monitor.frame(SystemClock.elapsedRealtime())
-        return if (panel == Panel.EXTERIOR && useSurface) phone.snapshot.applyTo(panel, car) else car
+        return if (panel.showsPhone && useSurface) phone.snapshot.applyTo(panel, car) else car
     }
 
     private fun refresh() {
@@ -264,7 +263,7 @@ internal class PanelScreen(
             } finally {
                 target.unlockCanvasAndPost(canvas)
             }
-            phoneStripVisible = layout.height > 0 && panel == Panel.EXTERIOR && demo == null
+            phoneStripVisible = layout.height > 0 && panel.showsPhone && demo == null
             if (panel.usesMotion) lastDial = frame.instruments
             if (demo == null) session.recordFrame(panel, frame, layout)
         } catch (_: Surface.OutOfResourcesException) {
@@ -280,7 +279,6 @@ internal class PanelScreen(
         panel = panel.step(delta)
         if (demo == null) {
             session.setPanel(panel)
-            savePreferredPanel(carContext, panel)
             observeMotion(visible)
         }
         showPanel()
@@ -309,7 +307,7 @@ internal class PanelScreen(
                 val gear = frame.values[Channel.GEAR_INDEX]?.takeUnless { it == 0 } ?: "—"
                 val reading = frame.instruments.totalG?.asG() ?: frame.instruments.motion.status
                 val boost = if (frame.demo) "+0.74 bar" else frame.boost.asBar()
-                listOf("${value(Channel.RPM, " rpm")}   Gear index $gear   $reading", "Boost $boost   $second")
+                listOf("${value(Channel.RPM, " rpm")}   Gear index $gear   $reading", "${frame.pressureLabel} $boost   $second")
             }
             Panel.SIDE -> listOf("B1 ${value(Channel.COOLER_1)}   B2 ${value(Channel.COOLER_2)}",
                 "Misfires · cycle   " + (1..6).joinToString(" / ") { frame.misfires[it]?.toString() ?: "—" })

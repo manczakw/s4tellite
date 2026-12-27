@@ -16,6 +16,24 @@ internal class TemperaturePoller(
     fun nextMisfire() = misfires.next(matched.singleOrNull { it.header == AudiCommand.ENGINE })
     val misfireSupport get() = misfires.support
 
+    fun readFaults(kind: FaultKind): LiveEvent.Faults {
+        checkNotNull(queries)
+        before()
+        return try {
+            LiveEvent.Faults(kind, elm.readFaults(kind))
+        } catch (e: ObdFailure) {
+            // A complete unusable reply is local to this service. A broken stream ends the socket.
+            when (e.reason) {
+                Failure.FORMAT, Failure.NO_DATA, Failure.UNADVERTISED_SOURCE, Failure.UNSUPPORTED ->
+                    LiveEvent.Faults(kind, emptyMap(), e.reason)
+                else -> throw e
+            }
+        }
+    }
+
+    var knockRejection: Int? = null
+        private set
+
     private val skipped = mutableMapOf<Channel, String>()
     private var queries: List<Query>? = null
     private var scanComplete = false
@@ -42,6 +60,7 @@ internal class TemperaturePoller(
         protocolReady: (Int, Boolean) -> Unit = { _, _ -> }
     ): Int? {
         misfires.reset()
+        knockRejection = null
         scanComplete = false
         queries = null
         matched.clear()
@@ -53,7 +72,7 @@ internal class TemperaturePoller(
             protocolReady(number, hinted)
         }
         scanComplete = scan.gaps.isEmpty()
-        // Skip channels with unsupported pressure scaling.
+        // Only use default ratios when the engine reports no custom scaling.
         val defaultRatios = "7E8" !in scan.unknownRanges && "7E8" !in scan.sources(Query.RANGES.pid)
         queries = standard.keys.filter { query ->
             val sources = scan.sources(query.pid)
@@ -88,7 +107,10 @@ internal class TemperaturePoller(
         queries = supported
     }
 
-    fun poll(groups: Set<PollGroup> = enabled - PollGroup.KNOCK, allowEmpty: Boolean = false): Map<Channel, Int> {
+    fun poll(
+        groups: Set<PollGroup> = enabled - PollGroup.KNOCK - PollGroup.CAT_B1 - PollGroup.CAT_B2,
+        allowEmpty: Boolean = false
+    ): Map<Channel, Int> {
         val supported = checkNotNull(queries)
         require(groups.isNotEmpty() && enabled.containsAll(groups))
         queries = null // If a stream breaks, the next cycle requires fresh discovery.
@@ -141,6 +163,8 @@ internal class TemperaturePoller(
                     }
                     Query.O2_1_CURRENT_RATIO, Query.O2_5_CURRENT_RATIO, Query.TARGET_RATIO ->
                         values[standard.getValue(query).single()] = data.word() // A:B only, C:D are current.
+                    // J1979 B42/B43. Keep tenths of °C, including values below zero.
+                    Query.CAT_B1, Query.CAT_B2 -> values[standard.getValue(query).single()] = data.word() - 400
                     // Keep these as native words. Apply scaling at display time.
                     Query.MIL_STATUS -> values[Channel.MIL] = data.first()
                     Query.RAIL_GAUGE -> values[Channel.RAIL] = data.word()
@@ -217,7 +241,8 @@ internal class TemperaturePoller(
         }
         try {
             return read(target, command).single()
-        } catch (_: UdsRejected) {
+        } catch (error: UdsRejected) {
+            if (channel in PollGroup.KNOCK.channels) knockRejection = error.nrc
             skipped[channel] = "Rejected"
         } catch (e: ObdFailure) {
             if (e.reason != Failure.FORMAT && e.reason != Failure.NO_DATA) throw e

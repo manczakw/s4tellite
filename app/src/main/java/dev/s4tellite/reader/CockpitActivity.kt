@@ -21,25 +21,24 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Observer
 
-internal const val START_PANEL = "startPanel"
+// Older versions used the last panel as the start preference, even after a single dial turn.
+internal const val LAST_PANEL = "startPanel"
+internal const val START_PANEL = "launchPanel"
 internal const val AUTO_CONNECT = "autoConnect"
 internal const val BESIDE_BUTTONS = "besideButtons"
 internal const val ATF_BANDS = "atfBands"
 
 internal val Context.cockpitSettings get() = getSharedPreferences("cockpit", Context.MODE_PRIVATE)
 
-internal fun preferredPanel(context: Context): Panel =
-    Panel.saved(context.cockpitSettings.getString(START_PANEL, null))
-
-internal fun savePreferredPanel(context: Context, panel: Panel) {
-    context.cockpitSettings.edit().putString(START_PANEL, panel.name).apply()
+internal fun preferredPanel(context: Context): Panel = with(context.cockpitSettings) {
+    Panel.starting(getString(START_PANEL, null), getString(LAST_PANEL, null))
 }
 
-internal fun choosePanel(context: Context, title: Int, current: Panel, onPick: (Panel) -> Unit) {
+internal fun choosePanel(context: Context, title: Int, current: Int, labels: List<String>, onPick: (Int) -> Unit) {
     AlertDialog.Builder(context)
         .setTitle(title)
-        .setSingleChoiceItems(Panel.entries.map { it.title }.toTypedArray(), current.ordinal) { dialog, index ->
-            onPick(Panel.entries[index])
+        .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, index ->
+            onPick(index)
             dialog.dismiss()
         }
         .show()
@@ -49,6 +48,7 @@ internal fun choosePanel(context: Context, title: Int, current: Panel, onPick: (
 class CockpitActivity : ComponentActivity() {
     companion object {
         internal const val EXTRA_DEMO = "demo"
+        internal const val EXTRA_PANEL = "previewPanel"
     }
 
     private lateinit var panel: Panel
@@ -124,7 +124,7 @@ class CockpitActivity : ComponentActivity() {
                 frame?.let {
                     val view = when {
                         it.demo && panel == Panel.DRIVETRAIN -> cutawayPreview ?: it
-                        panel == Panel.EXTERIOR && !it.demo -> phone.snapshot.applyTo(panel, it)
+                        panel.showsPhone && !it.demo -> phone.snapshot.applyTo(panel, it)
                         panel.usesMotion && !it.demo -> source.snapshot.applyTo(panel, it)
                         else -> it
                     }
@@ -153,7 +153,11 @@ class CockpitActivity : ComponentActivity() {
             contentDescription = getString(R.string.prev_panel)
             textSize = 24f
         }
-        picker = button("", 3f) { choosePanel(this, R.string.choose_panel, panel, ::select) }
+        picker = button("", 3f) {
+            choosePanel(this, R.string.choose_panel, panel.ordinal, Panel.entries.map { it.title }) {
+                select(Panel.entries[it])
+            }
+        }
         button("›", 1f) { select(panel.step(1)) }.apply {
             contentDescription = getString(R.string.next_panel)
             textSize = 24f
@@ -186,8 +190,9 @@ class CockpitActivity : ComponentActivity() {
             hide(WindowInsets.Type.systemBars())
         }
         val demo = intent.getBooleanExtra(EXTRA_DEMO, false)
-        select(Panel.saved(savedInstanceState?.getString(START_PANEL),
-            if (demo) Panel.first else preferredPanel(this)))
+        select(Panel.saved(savedInstanceState?.getString(LAST_PANEL),
+            if (demo) Panel.saved(intent.getStringExtra(EXTRA_PANEL))
+            else Panel.saved(cockpitSettings.getString(LAST_PANEL, null))))
         if (demo) {
             show(PanelFrame.demo())
         } else {
@@ -204,7 +209,7 @@ class CockpitActivity : ComponentActivity() {
         panel = next
         if (!intent.getBooleanExtra(EXTRA_DEMO, false)) {
             if (next.usesMotion) source.observe(this, redraw) else source.removeObserver(redraw)
-            if (next == Panel.EXTERIOR) phone.observe(this, redrawPhone) else phone.removeObserver(redrawPhone)
+            if (next.showsPhone) phone.observe(this, redrawPhone) else phone.removeObserver(redrawPhone)
         }
         picker.text = getString(R.string.panel_picker, next.title)
         count.text = getString(R.string.panel_number, next.ordinal + 1, Panel.entries.size)
@@ -228,7 +233,7 @@ class CockpitActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(START_PANEL, panel.name)
+        outState.putString(LAST_PANEL, panel.name)
         super.onSaveInstanceState(outState)
     }
 

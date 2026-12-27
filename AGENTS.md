@@ -6,6 +6,8 @@ Start with the [README](README.md) for the five dashboards, hardware, setup and 
 
 | Task | Start here |
 | --- | --- |
+| Phone tabs | `SetupActivity.kt` switches between `PhoneGarage.kt`, `PhoneTrack.kt`, `PhoneDiagnostics.kt` and `PhoneConfig.kt`. |
+| 3D exterior | `GarageModel.kt` reads the bundled GLB. `GarageModelView.kt` and `GaragePainter.kt` render it on the phone. |
 | Phone setup and DEMO | `SetupActivity.kt` handles permissions. `CockpitActivity.kt` previews panels or mirrors the current car session. |
 | Missing readings or disconnects | `VgateSession` in `LiveService.kt` owns the connection. `Vgate.kt` selects the paired scanner. `LiveSession.kt` handles retries and polling. |
 | Refresh rate | `PollSchedule.kt` selects groups by panel. Trace each `Channel.kt` value through `TemperaturePoller.kt` and `Monitor.kt` before changing the schedule. |

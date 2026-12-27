@@ -9,6 +9,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.Session
+import androidx.car.app.connection.CarConnection
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarIcon
@@ -27,7 +28,9 @@ import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
 import java.util.concurrent.Executors
 
 internal val liveStatus = MutableLiveData("Open the app on the MMI")
@@ -55,7 +58,13 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
     private lateinit var launch: CockpitLaunch
     private lateinit var diagnostics: PhoneReport
     @Volatile private var selected = PollProfile.menu
-    private var visible = false
+    @Volatile private var visible = false
+    private var polling = false
+    private val closeHidden = Runnable { if (!visible) stop() }
+    private var projection: LiveData<Int>? = null
+    private val disconnect = Observer<Int> { type ->
+        if (!visible && type == CarConnection.CONNECTION_TYPE_NOT_CONNECTED) stop()
+    }
     var screen: Screen? = null
     val running get() = active != null
     private val expire = Runnable { refresh() }
@@ -64,6 +73,7 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
 
     fun setPanel(panel: Panel) {
         selected = PollProfile.dashboard(panel)
+        carContext.cockpitSettings.edit().putString(LAST_PANEL, panel.name).apply()
     }
 
     fun showMenu() {
@@ -97,14 +107,36 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
     }
 
     override fun onStart(owner: LifecycleOwner) {
+        cancelClose()
+        val now = SystemClock.elapsedRealtime()
+        val action = launch.onShow(now, running)
+        if (action == CockpitLaunch.Action.RESUME) {
+            monitor.resume()
+            diagnostics.resume(now)
+        } else if (running) {
+            // The elapsed-time deadline also applies if the main thread slept through the timer.
+            stop()
+        }
         visible = true
-        if (launch.onShow()) start(automatic = true) else refresh()
+        if (action == CockpitLaunch.Action.CONNECT) start(automatic = true) else refresh()
     }
 
     override fun onStop(owner: LifecycleOwner) {
         visible = false
-        launch.onHide(running)
-        stop()
+        val now = SystemClock.elapsedRealtime()
+        if (!launch.onHide(now, running, polling)) return stop()
+        diagnostics.pause(now)
+        refresh()
+        main.postDelayed(closeHidden, launch.pauseLimitMs)
+        // The session lifecycle is stopped. Observe disconnect only until resume or close.
+        projection = CarConnection(carContext.applicationContext).type
+        projection?.observeForever(disconnect)
+    }
+
+    private fun cancelClose() {
+        main.removeCallbacks(closeHidden)
+        projection?.removeObserver(disconnect)
+        projection = null
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -121,7 +153,8 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
         val hint = settings.getInt("canProtocol", 0).takeIf { it == 6 || it == 8 }
         lateinit var job: LiveSession
         job = LiveSession(
-            open = { openVgate(context) }, selection = { selected }, protocolHint = hint,
+            open = { openVgate(context) },
+            selection = { if (visible) selected else PollProfile.paused }, protocolHint = hint,
             onProtocol = { number ->
                 main.post {
                     if (active === job && (number == 6 || number == 8)) {
@@ -133,11 +166,29 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
                 val receivedAt = SystemClock.elapsedRealtime()
                 main.post {
                     if (active === job) {
-                        if (event is LiveEvent.Stopped) active = null
+                        when (event) {
+                            LiveEvent.FirstSweep -> polling = true
+                            is LiveEvent.Retry -> polling = false
+                            is LiveEvent.Stopped -> {
+                                polling = false
+                                active = null
+                                launch.clear()
+                                cancelClose()
+                            }
+                            else -> Unit
+                        }
                         diagnostics.record(event, receivedAt)
                         monitor.update(event, receivedAt)
-                        if (event is LiveEvent.Reading || event is LiveEvent.Sample || event is LiveEvent.Misfire)
-                            requestFrame() else refresh()
+                        if (!visible && event is LiveEvent.Retry) return@post stop()
+                        // Track already coalesces sensor and car frames at the surface. Avoid a
+                        // second wait for a new RPM or pressure reply on its way to that queue.
+                        when (event) {
+                            is LiveEvent.Reading -> if (selected.panel == Panel.TRACK &&
+                                (Channel.RPM in event.values || Channel.PRESSURE_A in event.values)
+                            ) refresh() else requestFrame()
+                            is LiveEvent.Sample, is LiveEvent.Misfire -> requestFrame()
+                            else -> refresh()
+                        }
                     }
                 }
             }
@@ -149,6 +200,9 @@ internal class VgateSession : Session(), DefaultLifecycleObserver {
     }
 
     fun stop(byUser: Boolean = false) {
+        cancelClose()
+        polling = false
+        if (byUser) launch.clear()
         val old = active
         active = null
         val now = SystemClock.elapsedRealtime()
@@ -225,7 +279,6 @@ internal class TemperatureScreen(
     override fun onGetTemplate(): Template {
         val now = SystemClock.elapsedRealtime()
         if (page == null) return dashboard(now)
-        val home = page == Page.HOME
         val monitor = session.monitor
         val header = Header.Builder().setTitle("${page.title} · Unverified")
             .setStartHeaderAction(Action.BACK)
@@ -244,18 +297,14 @@ internal class TemperatureScreen(
                 Action.Builder().setTitle("Connect").setOnClickListener(ParkedOnlyOnClickListener.create { session.start() })
             }
             pane.addAction(link.build())
-            pane.addAction(Action.Builder().setTitle("Sensors").setOnClickListener(open(Page.HOME)).build())
+            pane.addAction(Action.Builder().setTitle(Page.HOME.title).setOnClickListener(open(Page.HOME)).build())
             return PaneTemplate.Builder(pane.build()).setHeader(header).build()
         }
         val items = ItemList.Builder()
         for (line in lines) {
             val row = Row.Builder().setTitle(line.title).addText(line.text)
             val destination = line.destination
-            when {
-                destination != null -> row.setOnClickListener(open(destination)).setBrowsable(true)
-                home && session.running -> row.setOnClickListener { session.stop(byUser = true) }
-                home -> row.setOnClickListener(ParkedOnlyOnClickListener.create { session.start() })
-            }
+            if (destination != null) row.setOnClickListener(open(destination)).setBrowsable(true)
             items.addItem(row.build())
         }
         if (page == Page.STATUS) {
@@ -265,7 +314,7 @@ internal class TemperatureScreen(
             }.setChecked(monitor.showPeaks).build()
             items.addItem(Row.Builder().setTitle("Show peaks").setToggle(toggle).build())
         }
-        if (!home) items.addItem(Row.Builder().setTitle("Back").setOnClickListener { screenManager.pop() }.build())
+        // The standard header Back and OEM key work on every page. Keep all six slots for data.
         return ListTemplate.Builder().setHeader(header).setSingleList(items.build()).build()
     }
 }

@@ -1,0 +1,7 @@
+<resources>
+    <string name="track_link">Vgate %1$s</string>
+    <string name="track_motion">G-force &amp; phone</string>
+    <string name="track_mirror">View MMI</string>
+    <string name="track_preview">MMI · DEMO</string>
+    <string name="track_hint">Fast RPM and boost require Track ribbon on MMI.</string>
+</resources>

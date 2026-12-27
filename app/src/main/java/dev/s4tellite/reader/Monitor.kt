@@ -4,9 +4,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 internal enum class Page(val title: String) {
-    HOME("Sensors"), OVERVIEW("S4 overview"),
+    HOME("Diagnostics"), OVERVIEW("S4 overview"),
     ENGINE("Oil & coolant"), GEARBOX("Gearbox & intake"), COOLERS("Charge coolers"),
-    FUEL("Fuel & ignition"), STATUS("Session")
+    FUEL("Fuel & ignition"), FAULTS("Faults & catalysts"), STATUS("Session")
 }
 
 internal data class Line(val title: String, val text: String, val destination: Page? = null)
@@ -33,11 +33,18 @@ private val historyChannels = setOf(Channel.OIL, Channel.COOLANT, Channel.ATF)
 private val coolerChannels = setOf(Channel.COOLER_1, Channel.COOLER_2)
 private val pressureChannels = setOf(Channel.PRESSURE_A, Channel.PRESSURE_B)
 private val knockChannels = PollGroup.KNOCK.channels.toSet()
+internal fun Channel.freshMs(incremental: Boolean = true) = when {
+    incremental && (this == Channel.AMBIENT || this == Channel.BARO_KPA) -> AMBIENT_FRESH_MS
+    this in pressureChannels -> 2_000L
+    this in knockChannels -> 6_000L
+    else -> FRESH_MS
+}
 private data class Measurement(val value: Int, val expiresAt: Long)
 private data class SessionStatus(val compact: String, val description: String)
 
 // One car session, shared by every screen. A reply updates only the channels it covers.
 internal class Monitor {
+    private val checks = ConnectionChecks()
     private val current = mutableMapOf<Channel, Measurement>()
     private val misfires = mutableMapOf<Int, Measurement>()
     private val peaks = mutableMapOf<Channel, Int>()
@@ -55,7 +62,16 @@ internal class Monitor {
     var setupFailed = false
         private set
 
+    // Keep temperature history and peaks, but never replay old Track inputs on return.
+    fun resume() {
+        current.remove(Channel.RPM)
+        current.remove(Channel.GEAR_INDEX)
+        current.keys.removeAll(pressureChannels)
+    }
+
     fun update(event: LiveEvent, now: Long) {
+        if (event is LiveEvent.Retry || event is LiveEvent.Stopped) checks.clear()
+        else checks.record(event)
         setupFailed = event is LiveEvent.Stopped && event.needsSetup
         if (event == LiveEvent.Connecting || event is LiveEvent.Retry || event is LiveEvent.Stopped) {
             connectedAt = if (event == LiveEvent.Connecting) now else null
@@ -79,7 +95,7 @@ internal class Monitor {
             LiveEvent.FirstCoolant -> SessionStatus("Reading", "Reading coolant…")
             LiveEvent.Identifying -> SessionStatus("Checking", "Checking controllers…")
             LiveEvent.FirstSweep -> SessionStatus("Reading", "Reading sensors…")
-            is LiveEvent.Monitors -> state
+            is LiveEvent.Monitors, is LiveEvent.Inventory, is LiveEvent.Faults -> state
             is LiveEvent.Retry -> SessionStatus("Retry", "Reconnecting in ${event.seconds} s")
             is LiveEvent.Stopped -> {
                 showPeaks = false
@@ -150,12 +166,7 @@ internal class Monitor {
         if (knockChannels.any(::touched)) current.keys.removeAll(knockChannels)
         for (channel in missing) current.remove(channel)
         for ((channel, value) in values) {
-            val lifetime = when {
-                incremental && (channel == Channel.AMBIENT || channel == Channel.BARO_KPA) -> AMBIENT_FRESH_MS
-                channel in pressureChannels -> 2_000L
-                channel in knockChannels -> 6_000L
-                else -> FRESH_MS
-            }
+            val lifetime = channel.freshMs(incremental)
             if (elapsedMs >= lifetime) {
                 current.remove(channel)
                 continue
@@ -278,13 +289,17 @@ internal class Monitor {
         }
         fun trims(short: PollGroup, long: PollGroup) = "Short ${scalar(short)}   ·   Long ${scalar(long)}"
         fun ratio(key: Channel) = reading(key, now)?.let { ratioNumber(it, 2) } ?: "—"
+        fun emissions() = Line("Engine emissions", reading(Channel.MIL, now)?.let {
+            "MIL ${if (it and 128 != 0) "on" else "off"} · Stored DTCs ${it and 127}"
+        } ?: "—")
+        fun catalyst(key: Channel) = reading(key, now)?.let(::formatCatalyst) ?: "—"
         return when (page) {
             Page.HOME -> listOf(
-                Line("Vgate link", status(now)),
                 pair(Page.ENGINE, Channel.OIL, Channel.COOLANT),
                 pair(Page.GEARBOX, Channel.ATF, Channel.INTAKE),
                 pair(Page.COOLERS, Channel.COOLER_1, Channel.COOLER_2),
-                Line(Page.FUEL.title, "Fuel trims, rail, C1 advance and MIL", Page.FUEL),
+                Line(Page.FUEL.title, "Fuel trims, rail, ratios and C1 advance", Page.FUEL),
+                Line(Page.FAULTS.title, "Emissions codes · once per connection", Page.FAULTS),
                 Line(Page.STATUS.title, when {
                     !fresh -> "Connection details"
                     else -> "$count readings"
@@ -308,7 +323,7 @@ internal class Monitor {
             )
             Page.COOLERS -> listOf(
                 Line("Pressure A / B · kPa", "${pressure(Channel.PRESSURE_A)}   /   ${pressure(Channel.PRESSURE_B)}"),
-                Line("Atmosphere / inlet A / boost",
+                Line("Atmosphere / inlet A / gauge",
                     "${reading(Channel.BARO_KPA, now) ?: "—"} kPa   /   ${reading(Channel.INLET_A, now) ?: "—"} kPa   /   ${boost()}"),
                 detail("Charge cooler · bank 1", Channel.COOLER_1),
                 detail("Charge cooler · bank 2", Channel.COOLER_2),
@@ -322,14 +337,21 @@ internal class Monitor {
                 Line("Fuel trim · bank 2", trims(PollGroup.SHORT_B2, PollGroup.LONG_B2)),
                 Line("O₂ ratio · sensor 1 / 5 / target", listOf(Channel.RATIO_1, Channel.RATIO_5,
                     Channel.RATIO_TARGET).joinToString("   /   ", transform = ::ratio)),
-                Line("Engine emissions", reading(Channel.MIL, now)?.let {
-                    "MIL ${if (it and 128 != 0) "on" else "off"} · Stored DTCs ${it and 127}"
-                } ?: "—")
+                emissions()
+            )
+            Page.FAULTS -> listOf(
+                Line("Catalysts · B1 / B2", "${catalyst(Channel.CAT_B1)}   /   ${catalyst(Channel.CAT_B2)}"),
+                emissions(),
+                Line("Stored · engine", checks.faultText(FaultKind.STORED, "7E8", true)),
+                Line("Pending · engine", checks.faultText(FaultKind.PENDING, "7E8", true)),
+                Line("Stored · gearbox", checks.faultText(FaultKind.STORED, "7E9", true)),
+                Line("Pending · gearbox", checks.faultText(FaultKind.PENDING, "7E9", true))
             )
             Page.STATUS -> listOf(
                 Line("Vgate link", status(now).substringBefore(" · Press")),
                 Line("Coverage rounds", cycles.toString()),
                 Line("Last round · active sensors", if (fresh && cycles > 0) "$duration ms" else "—"),
+                Line("Last sensor checks", checks.overview()),
                 Line("Fresh temperatures", if (fresh) {
                     current.keys.count { it.isTemperature && reading(it, now) != null }.toString()
                 } else "—")

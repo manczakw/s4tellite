@@ -2,7 +2,7 @@ name: Publish signed APK
 
 on:
   push:
-    tags: ['v0.23.2']
+    tags: ['v0.26.0']
 
 permissions:
   contents: write
@@ -23,14 +23,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" s4tellite.apk SHA256SUMS \
-            --verify-tag --title "s4tellite 0.23.2" --notes-file - <<'NOTES'
-          Five Android Auto dashboards for the Audi S4 B8.5 with a Vgate iCar Pro 2S Bluetooth OBD-II scanner.
+            --verify-tag --title "s4tellite 0.26.0" --notes-file - <<'NOTES'
+          **[Download s4tellite.apk](https://github.com/manczakw/s4tellite/releases/download/v0.26.0/s4tellite.apk)** for Android 12 or later. Open the APK on your phone and tap **Install** or **Update**.
 
-          **On Android 12 or later**, download **s4tellite.apk** under Assets and open it on your phone.
-          Choose **Preview five panels · DEMO** to try it without a car.
+          Rotate the 3D Audi S4 in **Garage**, tap a temperature for its history, or switch to **Track** for RPM, boost and G-force. **Diagnostics** keeps the last report on your phone.
 
-          For live readings, pair Android-Vlink, allow Nearby devices and open s4tellite on the car screen while parked.
-          Android Auto may hide sideloaded apps. Readings are experimental and read-only.
+          Try all five dashboards without a car. Open **MMI** and tap any **DEMO** preview.
 
-          **Building locally?** Download **Source code (zip)** or **Source code (tar.gz)** below and follow the README.
+          Live readings require a compatible Audi S4 B8.5, a Vgate iCar Pro 2S and a parked Android Auto session. Android Auto may hide sideloaded apps. [Setup and limitations](https://github.com/manczakw/s4tellite/tree/v0.26.0#android-auto-setup)
           NOTES
