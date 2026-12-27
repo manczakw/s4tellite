@@ -22,8 +22,8 @@ android {
         minSdk = 31
         targetSdk = 36
         buildConfigField("boolean", "COCKPIT_SURFACE", "true")
-        versionCode = 32
-        versionName = "0.26.0"
+        versionCode = 34
+        versionName = "0.26.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

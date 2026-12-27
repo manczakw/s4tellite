@@ -2,46 +2,47 @@
 
 **Android Auto dashboards for the Audi S4 B8.5 with live Bluetooth OBD-II readings and factory rotary controls.**
 
-Watch your S4 warm up on the car’s existing screen. Turn the dial to focus an arrow, then press to switch dashboards.
+[**Download the signed APK**](https://github.com/manczakw/s4tellite/releases/download/v0.26.2/s4tellite.apk) · [Install on your phone](#install-on-your-phone) · [Release 0.26.2](https://github.com/manczakw/s4tellite/releases/tag/v0.26.2) · [APK checksum](SHA256SUMS)
 
-[**Download the signed APK**](https://github.com/manczakw/s4tellite/releases/download/v0.26.0/s4tellite.apk) · [Release 0.26.0](https://github.com/manczakw/s4tellite/releases/tag/v0.26.0) · [APK checksum](SHA256SUMS)
+<a id="five-dashboards"></a>
 
-![Exterior Cutaway DEMO showing oil and gearbox temperatures, coolant, charge air and phone battery](images/cutaway.png)
+## Android Auto · Five dashboards
 
-## Install on your phone
+Turn the dial to focus an arrow, then press to switch dashboards. **Exterior Cutaway** colours the engine by oil temperature and the gearbox by estimated transmission fluid temperature. All previews below use simulated **DEMO** readings.
 
-1. On **Android 12 or later**, open **s4tellite.apk** from **Downloads**. Tap **Install** or **Update**.
-2. If prompted, [allow installs](https://support.google.com/android/answer/9457058) for your browser or file manager. Turn that permission off afterwards.
-3. Open **s4tellite → MMI** and tap a **DEMO** preview. Try all five dashboards without a car or scanner.
-
-## New in 0.26.0
-
-<img align="right" width="260" src="images/garage.png" alt="The 3D Audi S4 model used in Garage">
-
-- **Garage** opens first. Drag the S4 to rotate it 360°. Tap for the cutaway or select a temperature for its history.
-- **Track** switches between RPM, boost and the phone’s G-force meter.
-- **Diagnostics** saves your latest report and any emissions codes you read.
-- **MMI** lets you choose which dashboard opens in the car.
-
-<br clear="right">
-
-## Five dashboards
-
-The cutaway colours the engine by oil temperature and the gearbox by estimated fluid temperature. All previews show simulated **DEMO** readings.
+![Exterior Cutaway DEMO showing oil, coolant, transmission fluid and charge air temperatures](images/cutaway.png)
 
 | Exterior Plus | Warm-up history |
 | --- | --- |
 | ![Exterior Plus DEMO with four temperatures, peaks, supply voltage and phone battery](images/exterior.png) | ![Warm-up DEMO with 20 minutes of oil, coolant and gearbox temperatures](images/warm-up.png) |
-| Check current and peak temperatures at a glance. | Compare three temperatures over 5, 10 or 20 minutes. |
+| Check current and peak temperatures at a glance. | Compare oil, coolant and transmission temperatures over 5, 10 or 20 minutes. |
 
 | Charge & timing | Track ribbon |
 | --- | --- |
 | ![Charge and timing DEMO with both cooler banks and six cylinders](images/charge.png) | ![Track DEMO with RPM, gear index, boost and a G-force dial](images/track.png) |
 | Compare both cooler banks, ignition corrections and misfire counts. | See RPM, gear index, estimated boost and G-force. |
 
+## On your phone
+
+| Garage | Track |
+| --- | --- |
+| <img src="images/garage.png" width="320" alt="Garage DEMO with the 3D Audi S4 and four temperature tiles"> | <img src="images/phone-track.png" width="320" alt="Track DEMO with the RPM dial, gear index and boost"> |
+| Drag the S4 to rotate it 360°. Tap for the cutaway or select a temperature for its history. | Switch the dial between RPM, boost and the phone’s G-force meter. |
+
+| Diagnostics | MMI |
+| --- | --- |
+| <img src="images/diagnostics.png" width="320" alt="Diagnostics DEMO showing temperature ranges from a simulated session"> | <img src="images/mmi.png" width="320" alt="MMI setup with the Exterior Cutaway DEMO selected"> |
+| Review temperature ranges and any emissions codes you read. Copy the last report from your phone. | Preview all five dashboards and choose which one opens in the car. |
+
+## Install on your phone
+
+1. On **Android 12 or later**, [download s4tellite.apk](https://github.com/manczakw/s4tellite/releases/download/v0.26.2/s4tellite.apk). Open it from **Downloads** and tap **Install** or **Update**.
+2. If prompted, [allow installs](https://support.google.com/android/answer/9457058) for your browser or file manager. Turn that permission off afterwards.
+3. Open **s4tellite → MMI** and tap a **DEMO** preview. You can try the dashboards without a car or scanner.
+
 ## Android Auto setup
 
-Live readings start on the car screen. Designed for the **3.0 TFSI and DL501** with a **Vgate iCar Pro 2S** Bluetooth scanner.
+Live readings start on the car screen. The app targets the **3.0 TFSI and DL501** with a **Vgate iCar Pro 2S** Bluetooth scanner.
 
 **Android Auto may hide a GitHub install** under its [trusted source rules](https://developer.android.com/training/cars/testing). In-car operation is unverified for this release.
 
@@ -58,7 +59,7 @@ Readings are experimental, read-only and depend on controller software. Use the 
 With JDK 21, Android SDK Platform 36 and Build Tools 35.0.0 installed, set `JAVA_HOME` and `ANDROID_HOME`, then run
 
 ```sh
-git clone --branch v0.26.0 --depth 1 https://github.com/manczakw/s4tellite.git
+git clone --branch v0.26.2 --depth 1 https://github.com/manczakw/s4tellite.git
 cd s4tellite
 ./gradlew :app:assembleDebug
 ```

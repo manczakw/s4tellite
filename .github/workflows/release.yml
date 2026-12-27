@@ -2,7 +2,7 @@ name: Publish signed APK
 
 on:
   push:
-    tags: ['v0.26.0']
+    tags: ['v0.26.2']
 
 permissions:
   contents: write
@@ -23,12 +23,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" s4tellite.apk SHA256SUMS \
-            --verify-tag --title "s4tellite 0.26.0" --notes-file - <<'NOTES'
-          **[Download s4tellite.apk](https://github.com/manczakw/s4tellite/releases/download/v0.26.0/s4tellite.apk)** for Android 12 or later. Open the APK on your phone and tap **Install** or **Update**.
+            --verify-tag --title "s4tellite 0.26.2" --notes-file - <<'NOTES'
+          **Android Auto** · Use the factory dial to switch between five Audi S4 B8.5 dashboards. Follow temperatures, boost, RPM and cylinder readings. [See the dashboards](https://github.com/manczakw/s4tellite/tree/v0.26.2#five-dashboards).
 
-          Rotate the 3D Audi S4 in **Garage**, tap a temperature for its history, or switch to **Track** for RPM, boost and G-force. **Diagnostics** keeps the last report on your phone.
+          **On your phone** · Rotate the 3D S4 in Garage, switch gauges in Track, review the last report in Diagnostics and choose your starting dashboard in MMI.
 
-          Try all five dashboards without a car. Open **MMI** and tap any **DEMO** preview.
+          **[Download s4tellite.apk](https://github.com/manczakw/s4tellite/releases/download/v0.26.2/s4tellite.apk)** on Android 12 or later. Open it and tap **Install** or **Update**. Try **MMI → DEMO** without a scanner.
 
-          Live readings require a compatible Audi S4 B8.5, a Vgate iCar Pro 2S and a parked Android Auto session. Android Auto may hide sideloaded apps. [Setup and limitations](https://github.com/manczakw/s4tellite/tree/v0.26.0#android-auto-setup)
+          Live readings require a compatible car, a Vgate iCar Pro 2S and a parked Android Auto session. Android Auto may hide sideloaded apps. [Setup and limitations](https://github.com/manczakw/s4tellite/tree/v0.26.2#android-auto-setup)
           NOTES
